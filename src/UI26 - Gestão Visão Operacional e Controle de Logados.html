@@ -2753,13 +2753,17 @@ setTimeout(lgPendAtualizar, 3500); setInterval(lgPendAtualizar, 120000);
 document.addEventListener('click', function(ev){ var b=ev.target.closest && ev.target.closest('#subnav [data-sub="logados"]'); if(!b) return; var p=estado.lgPendR;
   if(p && p.hoje){ estado.lg=estado.lg||{data:hojeLocal(), vista:'lista', coord:'', squad:'', st:'', q:'', grupo:'coord'}; estado.lg.data=hojeLocal(); estado.lg.vista='lista'; estado.lg.st='PEND'; estado.lg.coord=''; estado.lg.squad=''; estado.lg.q=''; } }, true);
 /* faixa vermelha no topo da lista */
-function lgPendFaixa(){ var r=estado.lgR, f=estado.lg, n=lgQtdPend(), p=estado.lgPendR||{}, outros=Object.keys(p.porDia||{}).filter(function(d){ return d!==r.data; }).sort();
+/* 29/11/2026: a faixa fala só do dia selecionado; pendências de outro dia não aparecem aqui (só ao selecionar aquele dia) */
+function lgPendFaixa(){ var r=estado.lgR, f=estado.lg, n=lgQtdPend(), p=estado.lgPendR||{}, outros=[];
   var dias=outros.length? '<div class="dias">'+outros.map(function(d){ return '<button type="button" data-lgdia="'+d+'">'+esc(dBr(d).slice(0,5))+' · '+p.porDia[d]+'</button>'; }).join('')+'</div>' : '';
   if(!n && !outros.length) return f.st==='PEND'? '<div class="lg-pend ok"><span class="ic">'+PZ_IC.ck+'</span><div class="tx"><b>Tudo justificado neste dia</b><span>Nenhuma Falta Automática esperando a gestão.</span></div><button type="button" class="acao" data-lgpend="0" style="background:#1E9E58">Mostrar todos</button></div>' : '';
   return '<div class="lg-pend"><span class="ic">'+LG_AL+'</span><div class="tx"><b>'+(n? n+' Falta'+(n>1?'s':'')+' Automática'+(n>1?'s':'')+' a Justificar neste dia' : 'Faltas Automáticas a Justificar em outros dias')+'</b><span>Agentes que não registraram presença até 1 hora depois da entrada. Confirme a Falta Injustificada ou escolha a situação certa (Atestado, Compensa / Day Off…).</span>'+(dias?'<span style="margin-top:8px">Outros dias com pendência:</span>'+dias:'')+'</div>'+(n?'<button type="button" class="acao" data-lgpend="'+(f.st==='PEND'?'0':'1')+'">'+(f.st==='PEND'?'Mostrar todos':'Mostrar só essas')+'</button>':'')+'</div>'; }
 document.addEventListener('click', function(ev){ var t=ev.target.closest && ev.target.closest('[data-lgpend],[data-lgdia]'); if(!t || estado.sub!=='logados') return;
   if(t.hasAttribute('data-lgdia')){ estado.lg.data=t.getAttribute('data-lgdia'); estado.lg.st='PEND'; telaLogados(); return; }
   estado.lg.st=t.getAttribute('data-lgpend')==='1'?'PEND':''; lgLista(); if(typeof atualizarAvatares==='function') atualizarAvatares(); });
+/* 29/11/2026: trocar de dia desliga o filtro "Faltas a Justificar" (ele só vale para o dia em que foi escolhido) */
+document.addEventListener('click', function(ev){ var b=ev.target.closest && ev.target.closest('#lgAnt,#lgProx,#lgHoje'); if(b && estado.lg && estado.lg.st==='PEND') estado.lg.st=''; }, true);
+document.addEventListener('change', function(ev){ if(ev.target && ev.target.id==='lgData' && estado.lg && estado.lg.st==='PEND') estado.lg.st=''; }, true);
 /* depois de salvar, atualiza o número vermelho */
 (function(){ var _s=lgSalvar; lgSalvar=function(){ var x=_s.apply(this, arguments); setTimeout(lgPendAtualizar, 1500); return x; }; })();
 /* coordenação: foto e nome como botão */
