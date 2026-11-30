@@ -56,6 +56,7 @@ html[data-tema="escuro"] .lgp-sem div{background:rgba(255,255,255,.04)}
   .lgp-st{margin-top:0;margin-left:auto}
 }
 @media (prefers-reduced-motion:reduce){ .lgp-anim .lgp-num,.lgp-anim .lgp-cal{animation:none} button.lgp-d{transition:none} }
+.lg-ag[data-ag]{cursor:pointer}
 </style>
 <script>
 /* ===================== Controle de Logados: Escala e Presença no Mês (12/11/2026) =====================
@@ -134,11 +135,12 @@ function lgpModal(email, mes) {
   }
   carregar();
 }
-/* nos agentes do Controle de Logados, o clique abre a escala e a presença no mês */
+/* nos agentes do Controle de Logados, o clique abre a escala e a presença no mês
+   30/11/2026: vale em todo canto do Controle de Logados, inclusive nas janelas dos cartões e das coordenações */
 document.addEventListener('click', function (ev) {
   var t = ev.target; if (!t || !t.closest) return;
   if (t.closest('select, input, button.btn, a')) return;
-  var el = t.closest('#lgTab .lg-ag[data-ag], .lg-aus .it[data-ag], tr.cl[data-ag]'); if (!el) return;
+  var el = t.closest('.lg-ag[data-ag], .lg-aus .it[data-ag], tr.cl[data-ag]'); if (!el) return;
   var email = el.getAttribute('data-ag'); if (!email) return;
   ev.stopImmediatePropagation(); ev.preventDefault(); lgpModal(email);
 }, true);
