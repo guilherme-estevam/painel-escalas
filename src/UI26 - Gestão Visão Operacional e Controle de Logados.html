@@ -2349,6 +2349,8 @@ function lgDesenhar(){
 /* ---------- Planilha ---------- */
 function lgLista(){
   var r=estado.lgR, f=estado.lg, el=$('lgCorpo'), q=semAcentoMin(f.q||'');
+  /* 30/11/2026: sem Falta Automática a justificar no dia, o filtro cai sozinho e mostra a lista normal (nada de tela "Tudo justificado") */
+  if(f.st==='PEND' && !lgQtdPend()) f.st='';
   var coords=[], ents=[]; r.itens.forEach(function(x){ if(coords.indexOf(x.coord)<0) coords.push(x.coord); if(x.i && lgEscalado(x) && ents.indexOf(x.i)<0) ents.push(x.i); }); coords.sort(); ents.sort();
   var lista=r.itens.filter(function(x){ return (!f.coord||x.coord===f.coord) && (!f.ent||x.i===f.ent) && (!f.st||(f.st==='PEND'? lgEhPend(x) : x.st===f.st)) && (!q||semAcentoMin(x.nome+' '+x.email+' '+x.cargo).indexOf(q)>=0); });
   var opt=function(v, rot, sel){ return '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(rot)+'</option>'; };
