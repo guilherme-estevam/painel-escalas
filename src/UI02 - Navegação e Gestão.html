@@ -151,7 +151,7 @@ function desenharMinhaJornada(d){
   var st = e.dias ? STATUS.PUBLICADA : ['Ainda não publicada','sem'];
   var h='<div class="ola"><div><h1>Minha Jornada</h1><p>Olá, '+esc(primeiro(p.nome))+'. Esta é a sua escala oficial de '+rotuloMes(d.mes).toLowerCase()+'.</p></div>'+sel+'</div>'+fichaPessoa(p, st);
   if(!e.dias){
-    h+='<div class="vazio"><strong>Sua escala de '+rotuloMes(d.mes).toLowerCase()+' ainda não foi publicada.</strong>Quando a gestão publicar, seus dias de trabalho, folgas e feriados aparecem aqui.</div>';
+    h+='<div class="vazio"><strong>Sua escala de '+rotuloMes(d.mes).toLowerCase()+' ainda não foi publicada.</strong>Assim que a escala for publicada, seus dias de trabalho, folgas e feriados aparecem aqui.</div>';
   } else {
     var v=validarEscala_({mes:d.mes,dias:e.dias,ant:e.ant,prox:e.prox,afast:af,segSex:p.segSex});
     h+=cartoesResumo(v);

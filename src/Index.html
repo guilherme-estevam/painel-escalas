@@ -472,7 +472,7 @@ function desenharJornada(d){
 }
 function corpoJornada(d,p,e,af){
   if(!e.dias){
-    return '<div class="vazio"><strong>'+(ehGestao()?'Escala de '+rotuloMes(d.mes).toLowerCase()+' ainda não planejada.':'Sua escala de '+rotuloMes(d.mes).toLowerCase()+' ainda não foi publicada.')+'</strong>'+(ehGestao()?'Monte a escala na aba Gestão de escalas.':'Quando a gestão publicar, seus dias de trabalho, folgas e feriados aparecem aqui.')+'</div>';
+    return '<div class="vazio"><strong>'+(ehGestao()?'Escala de '+rotuloMes(d.mes).toLowerCase()+' ainda não planejada.':'Sua escala de '+rotuloMes(d.mes).toLowerCase()+' ainda não foi publicada.')+'</strong>'+(ehGestao()?'Monte a escala na aba Gestão de escalas.':'Assim que a escala for publicada, seus dias de trabalho, folgas e feriados aparecem aqui.')+'</div>';
   }
   var v=validarEscala_({mes:d.mes,dias:e.dias,ant:e.ant,prox:e.prox,afast:af,segSex:p.segSex});
   var fer={}; d.feriados.forEach(function(f){ fer[f.data]=f; });

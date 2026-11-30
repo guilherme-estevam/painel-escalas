@@ -291,7 +291,8 @@ const MSG_LINK = 'Se o e-mail estiver autorizado, enviaremos em instantes um lin
 /* =====================================================================
  *  API — AUTENTICAÇÃO (chamadas via google.script.run)
  * ===================================================================== */
-function apiSolicitarLink(email) {
+function apiSolicitarLink(email, primeiro) {
+  primeiro = primeiro === true;
   email = normalizar_(email);
   const cache = CacheService.getScriptCache();
   const k = 'link_' + hashToken_(email).slice(0, 24);
@@ -312,11 +313,11 @@ function apiSolicitarLink(email) {
     const primeiroNome = el.pessoa.nome.split(' ')[0];
     const nome = primeiroNome.charAt(0) + primeiroNome.slice(1).toLowerCase();
     MailApp.sendEmail({
-      to: email, name: CFG.APP_NOME, subject: 'Crie sua senha do painel de escalas',
-      htmlBody: emailLayout_('<h1 style="font-size:21px;line-height:1.3;margin:0 0 14px;color:#1E1A24">Crie sua senha</h1><p style="margin:0 0 10px">Olá, ' + nome + '!</p><p style="margin:0">Use o botão abaixo para criar sua senha do painel de escalas do Customer. Lá você vê sua escala do mês, pede trocas com colegas e acompanha as aprovações.</p>' +
+      to: email, name: CFG.APP_NOME, subject: primeiro ? 'Seu acesso ao painel de escalas do Customer' : 'Crie sua senha do painel de escalas',
+      htmlBody: emailLayout_((primeiro ? '<h1 style="font-size:21px;line-height:1.3;margin:0 0 14px;color:#1E1A24">Seu acesso ao painel</h1><p style="margin:0 0 10px">Olá, ' + nome + '!</p><p style="margin:0">Seu acesso ao painel de escalas do Customer foi criado. Use o botão abaixo para criar sua senha. Sua escala ainda não foi publicada: assim que for, você recebe um aviso por e-mail e no painel.</p>' : '<h1 style="font-size:21px;line-height:1.3;margin:0 0 14px;color:#1E1A24">Crie sua senha</h1><p style="margin:0 0 10px">Olá, ' + nome + '!</p><p style="margin:0">Use o botão abaixo para criar sua senha do painel de escalas do Customer. Lá você vê sua escala do mês, pede trocas com colegas e acompanha as aprovações.</p>') +
         emailBotao_('Criar minha senha', url) +
         '<div style="margin:8px 0 6px;padding:12px 14px;border-radius:12px;background:#F7F4FA;border:1px solid #EEE8F3;font-size:13px;color:#4A4352">🔒 O link vale por <b>' + CFG.LINK_MINUTOS + ' minutos</b> e só pode ser usado uma vez.</div>',
-        'Se você não pediu este e-mail, ignore: sua senha atual continua valendo. Dúvidas? Fale com o WFM.')
+        (primeiro ? '' : 'Se você não pediu este e-mail, ignore: sua senha atual continua valendo. Dúvidas? Fale com o WFM.'))
     });
     log_(email, 'LINK_SENHA_ENVIADO', 'Seguranca', tokenId, email);
   } finally { lock.releaseLock(); }

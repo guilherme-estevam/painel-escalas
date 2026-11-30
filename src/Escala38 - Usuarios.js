@@ -191,7 +191,7 @@ function apiUsuarioSalvar(token, d) {
     res = { ok: true, novo: novo, nada: !novo && !mudou, email: email, nome: depois.nome, acesso: depois.acesso, sessoesEncerradas: !!(u && mudouAcesso) };
   } finally { lock.releaseLock(); }
   // convite para criar a senha (o mesmo e-mail do "criar senha" da tela de entrada), fora da trava
-  if (convidar) { try { apiSolicitarLink(email); res.convite = true; } catch (e) { res.convite = false; } }
+  if (convidar) { try { apiSolicitarLink(email, true); res.convite = true; } catch (e) { res.convite = false; } }
   // foto do Slack pelo e-mail, para a pessoa já aparecer com ela na lista
   try { MEMO_.__usrFotos = null; res.foto = usrFotos_()[email] || ''; } catch (e) { res.foto = ''; }
   return res;

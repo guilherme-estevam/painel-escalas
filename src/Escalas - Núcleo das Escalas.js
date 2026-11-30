@@ -278,7 +278,7 @@ function apiPublicar(token, mes, emails) {
     const fx = faixaMes_(mes);
     const afast = {}; afastamentosEntre_(fx.ini, fx.fim).forEach(function (a) { (afast[a.email] = afast[a.email] || []).push(a); });
     const op = novoId_('op'); const agora = agoraIso_();
-    const publicados = [], bloqueados = [], logs = [], notifs = [];
+    const publicados = [], bloqueados = [], logs = [], notifs = [], mailEsc = [];
     t.linhas.forEach(function (l) {
       if (l.mes !== mes || !alvo[l.email]) return;
       const p = pessoas[l.email]; if (!p) return;
@@ -291,13 +291,13 @@ function apiPublicar(token, mes, emails) {
       l.versao = String(Number(l.versao) + 1); l.atualizado_em = agora; l.atualizado_por = ctx.email;
       publicados.push({ email: l.email, versao: l.versao });
       logs.push({ ator: ctx.email, acao: republicacao ? 'ESCALA_REPUBLICADA' : 'ESCALA_PUBLICADA', tipo: 'Escala', registro: l.escala_id, afetado: l.email, antes: antes, depois: { dias_publicados: l.dias, status: 'PUBLICADA' }, op: op });
-      notifs.push({ dest: l.email, tipo: republicacao ? 'ESCALA_ALTERADA' : 'ESCALA_PUBLICADA', titulo: republicacao ? 'Sua escala mudou' : 'Sua escala foi publicada', msg: republicacao ? nomeCurto_(ctx.pessoa.nome) + ' publicou uma nova versão da sua escala de ' + mesBr_(mes) + '. Confira os dias alterados.' : 'Sua escala de ' + mesBr_(mes) + ' foi publicada por ' + nomeCurto_(ctx.pessoa.nome) + '.', ref: mes });
+      notifs.push({ dest: l.email, tipo: republicacao ? 'ESCALA_ALTERADA' : 'ESCALA_PUBLICADA', titulo: republicacao ? 'Sua escala mudou' : 'Sua escala foi publicada', msg: republicacao ? nomeCurto_(ctx.pessoa.nome) + ' publicou uma nova versão da sua escala de ' + mesBr_(mes) + '. Confira os dias alterados.' : 'Sua escala de ' + mesBr_(mes) + ' foi publicada por ' + nomeCurto_(ctx.pessoa.nome) + '.', ref: mes }); mailEsc.push({ email: l.email, nome: p.nome, alterada: republicacao });
     });
     if (publicados.length) {
       const vals = t.linhas.map(function (l) { return t.cab.map(function (c) { return l[c] === undefined ? '' : String(l[c]); }); });
       t.sh.getRange(2, 1, vals.length, t.cab.length).setValues(celTexto_(vals));
     }
-    logLote_(logs); notificar_(notifs);
+    logLote_(logs); notificar_(notifs); try { emailEscala_(mailEsc, mes, nomeCurto_(ctx.pessoa.nome)); } catch (e) { /* o e-mail nunca atrapalha a publicação */ }
     return { ok: true, publicados: publicados, bloqueados: bloqueados, op: op };
   } finally { lock.releaseLock(); }
 }
@@ -532,4 +532,31 @@ function testesRegras() {
   ok('Outubro/2026 é recusado', /começa/.test(erro));
   Logger.log(r.join('\n'));
   return r;
+}
+
+
+/* 30/11/2026 — E-MAIL DA ESCALA PUBLICADA / ALTERADA, junto da notificação do painel.
+ * Sai para as mesmas pessoas e nas mesmas vezes que a notificação, com o nome de quem publicou.
+ * Só envia com a Config email_escala = SIM (começa desligado: sem a chave, nada é enviado). */
+function emailEscalaLigado_() { return String(config_('email_escala') || 'NAO').trim().toUpperCase() === 'SIM'; }
+function emailEscalaMontar_(nome, mes, quem, alterada) {
+  const m = mesBr_(mes), mesNome = m.split('/')[0], primeiro = nomeCurto_(nome || '').split(' ')[0] || '';
+  const assunto = alterada ? 'Sua escala de ' + mesNome + ' mudou' : 'Sua escala de ' + mesNome + ' foi publicada';
+  const corpo = '<h1 style="font-size:21px;line-height:1.3;margin:0 0 14px;color:#1E1A24">' + (alterada ? 'Sua escala mudou' : 'Sua escala foi publicada') + '</h1>'
+    + '<p style="margin:0 0 10px">Olá' + (primeiro ? ', ' + escHtml_(primeiro) : '') + '!</p>'
+    + '<p style="margin:0">' + (alterada
+      ? '<b>' + escHtml_(quem) + '</b> publicou uma nova versão da sua escala de ' + m + '. Confira no painel os dias que mudaram.'
+      : 'Sua escala de ' + m + ' foi publicada por <b>' + escHtml_(quem) + '</b>. Seus dias de trabalho e folgas do mês já estão no painel.') + '</p>'
+    + emailBotao_('Ver minha escala', urlApp_());
+  return { assunto: assunto, html: emailLayout_(corpo, 'Ficou com alguma dúvida? Fale com o WFM.') };
+}
+function emailEscala_(itens, mes, quem) {
+  if (!itens || !itens.length || !emailEscalaLigado_()) return 0;
+  let cota = 0; try { cota = MailApp.getRemainingDailyQuota(); } catch (e) { cota = 0; }
+  let n = 0;
+  itens.forEach(function (it) {
+    if (cota - n < 20) return; /* guarda folga da cota para os e-mails de senha e de trocas */
+    try { const e = emailEscalaMontar_(it.nome, mes, quem, it.alterada); MailApp.sendEmail({ to: it.email, name: CFG.APP_NOME, subject: e.assunto, htmlBody: e.html }); n++; } catch (err) { /* segue para a próxima pessoa */ }
+  });
+  return n;
 }
