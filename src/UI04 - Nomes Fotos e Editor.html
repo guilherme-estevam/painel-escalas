@@ -78,6 +78,13 @@
 .fra{background:#EC5BA5 !important;color:#fff !important}
 .fonb{background:#7A7A7A !important;color:#fff !important}
 .fges{background:#C9C9C9 !important;color:#262626 !important}
+
+/* 01/12/2026: pausas programadas de 10 min — tracejado como o almoço, em azul acinzentado */
+.seg.fpz{background:repeating-linear-gradient(135deg,#B9CFE8 0 3px,#EEF4FB 3px 6px) !important;color:#3D5A80 !important}
+.seg.fpz.passou{opacity:.5}
+.fr.fpz{background:repeating-linear-gradient(135deg,#D6E3F2 0 3px,#F3F7FC 3px 6px) !important;color:#3D5A80 !important;border:none !important}
+.it.pz{background:rgba(61,90,128,.06) !important}
+.it.pz b{color:#3D5A80}
 </style>
 <script>
 /* ============ nomes, fotos ============ */
@@ -104,14 +111,18 @@ LEITURAS_TELA.apiPlanoInfo=1;
 /* ============ frentes ============ */
 var FRENTES={'0800':['0800','f0800'],'chat':['Chat','fchat'],'ass':['Assíncrono','fass'],'ra':['Reclame Aqui','fra'],'onb':['Onboarding','fonb'],'ges':['Fora de Fila','fges']};
 function blocosDoDia(x, atu){ /* 30/11/2026: blocos com etiqueta (ra = Reclame Aqui, onb = Onboarding) aparecem com o nome e a cor da etiqueta; as contas do servidor seguem pelo tipo */ return blocosPadrao_(x, atu ? atu.m : [0,0,0]).map(function(b){ return b && b[3] && FRENTES[b[3]] ? [b[3], b[1], b[2]] : b; }); }
-function legendaFrentes(){ return '<div class="leg-fr"><span><i style="background:#D80073"></i>0800</span><span><i style="background:#4F3F91"></i>Chat (Digital)</span><span><i style="background:#A51E5B"></i>Assíncrono</span><span><i style="background:#EC5BA5"></i>Reclame Aqui</span><span><i style="background:#7A7A7A"></i>Onboarding</span><span><i style="background:repeating-linear-gradient(45deg,#fbe9d9,#fbe9d9 3px,#f5d7bd 3px,#f5d7bd 6px)"></i>Almoço</span></div>'; }
+function legendaFrentes(){ return '<div class="leg-fr"><span><i style="background:#D80073"></i>0800</span><span><i style="background:#4F3F91"></i>Chat (Digital)</span><span><i style="background:#A51E5B"></i>Assíncrono</span><span><i style="background:#EC5BA5"></i>Reclame Aqui</span><span><i style="background:#7A7A7A"></i>Onboarding</span><span><i style="background:repeating-linear-gradient(135deg,#B9CFE8 0 3px,#EEF4FB 3px 6px)"></i>Pausa</span><span><i style="background:repeating-linear-gradient(45deg,#fbe9d9,#fbe9d9 3px,#f5d7bd 3px,#f5d7bd 6px)"></i>Almoço</span></div>'; }
+/* 01/12/2026: pausas programadas de 10 min do dia (atu.pz), achadas pelo próprio dia da escala */
+function pausasDoDia(x, atu){ if(!x || !atu || !atu.pz || !atu.d) return []; for(var k in atu.d){ if(atu.d[k]===x) return atu.pz[k]||[]; } return []; }
+/* 01/12/2026: blocos do dia já divididos nas pausas (só para desenhar; o editor usa os blocos reais) */
+function blocosComPausas(x, atu){ var bl=blocosDoDia(x, atu), pz=pausasDoDia(x, atu).map(function(h){ var m=aMin(h); return [m, m+10]; }); if(!pz.length) return bl; var out=[]; bl.forEach(function(b){ var partes=[[aMin(b[1]), aMin(b[2])]]; pz.forEach(function(p){ var nv=[]; partes.forEach(function(q){ if(p[1]<=q[0]||p[0]>=q[1]){ nv.push(q); return; } if(p[0]>q[0]) nv.push([q[0], p[0]]); if(p[1]<q[1]) nv.push([p[1], q[1]]); }); partes=nv; }); partes.forEach(function(q){ out.push([b[0], hm(q[0]), hm(q[1])]); }); }); return out; }
 function barraDia(x, atu, mini){
   var I=7*60, F=21*60, pct=function(v){ return ((v-I)/(F-I)*100).toFixed(2)+'%'; }, larg=function(a,b){ return 'calc('+pct(b)+' - '+pct(a)+')'; };
   var grade=''; for(var hh=8; hh<=20; hh+=2) grade+='<i class="grade" style="left:'+pct(hh*60)+'"></i>';
   var segs='', alm=x[1]?aMin(x[1]):0;
   if(alm) segs+='<span class="seg alm" style="left:'+pct(alm)+';width:'+larg(alm,alm+60)+'">'+(mini?'':'Almoço')+'</span>';
-  blocosDoDia(x, atu).forEach(function(b){ var fr=FRENTES[b[0]]||['?','pad']; segs+='<span class="seg '+fr[1]+'" style="left:'+pct(aMin(b[1]))+';width:'+larg(aMin(b[1]),aMin(b[2]))+'" title="'+fr[0]+' '+b[1]+'–'+b[2]+'">'+(mini?'':fr[0])+'</span>'; });
-  return '<div class="barra'+(mini?' mini':'')+'">'+grade+segs+'</div>';
+  blocosComPausas(x, atu).forEach(function(b){ var fr=FRENTES[b[0]]||['?','pad']; segs+='<span class="seg '+fr[1]+'" style="left:'+pct(aMin(b[1]))+';width:'+larg(aMin(b[1]),aMin(b[2]))+'" title="'+fr[0]+' '+b[1]+'–'+b[2]+'">'+(mini?'':fr[0])+'</span>'; });
+  pausasDoDia(x, atu).forEach(function(h){ var m=aMin(h); segs+='<span class="seg fpz" style="left:'+pct(m)+';width:'+larg(m,m+10)+'" title="Pausa '+h+'–'+hm(m+10)+'"></span>'; }); return '<div class="barra'+(mini?' mini':'')+'">'+grade+segs+'</div>';
 }
 
 /* ============ Minha escala: atuação por horário ============ */
@@ -129,8 +140,8 @@ desenharAtuacao = function(el, d, p, e, af, atu, hoje){
     if(a) return '<div class="atu-dia">'+q+'<div class="barra af">'+grade+'<span class="rot">'+(a==='FERIAS'?'Férias':'Licença')+'</span></div><div class="info">Sem atuação neste dia.</div></div>';
     if(s!=='T') return '<div class="atu-dia">'+q+'<div class="barra folga">'+grade+'<span class="rot">'+(s==='F'?'Folga':'Sem definição')+'</span></div><div class="info">'+(s==='F'?'Aproveite o descanso.':'')+'</div></div>';
     if(!x){ var xp=[p.entrada,'',p.saida]; return '<div class="atu-dia'+(id===hoje?' hojed':'')+'">'+q+'<div class="barra">'+grade+'<span class="seg pad" style="left:'+pct(aMin(xp[0]))+';width:calc('+pct(aMin(xp[2]))+' - '+pct(aMin(xp[0]))+')">Atuação a Definir</span></div><div class="info"><b>'+p.entrada+' às '+p.saida+'</b><br><span style="color:#6D6D6D">Atuação a definir pela coordenação</span></div></div>'; }
-    var bl=blocosDoDia(x,atu);
-    var info='<b>'+x[0]+' às '+x[2]+'</b>'+(x[1]?' · almoço '+x[1]+'–'+hm(aMin(x[1])+60):'')+'<br>'+bl.map(function(b){ var fr=FRENTES[b[0]]||['–','pad']; return '<span class="fr '+fr[1]+'">'+fr[0]+' '+b[1]+'–'+b[2]+'</span>'; }).join('');
+    var bl=blocosComPausas(x,atu);
+    var info='<b>'+x[0]+' às '+x[2]+'</b>'+(x[1]?' · almoço '+x[1]+'–'+hm(aMin(x[1])+60):'')+'<br>'+bl.map(function(b){ var fr=FRENTES[b[0]]||['–','pad']; return '<span class="fr '+fr[1]+'">'+fr[0]+' '+b[1]+'–'+b[2]+'</span>'; }).join('')+pausasDoDia(x,atu).map(function(h){ return '<span class="fr fpz">Pausa '+h+'–'+hm(aMin(h)+10)+'</span>'; }).join('');
     return '<div class="atu-dia'+(id===hoje?' hojed':'')+'">'+q+barraDia(x,atu,false)+'<div class="info">'+info+'</div></div>';
   }).join('');
   el.innerHTML='<div class="atu"><div class="atu-cab"><div><h2>Onde Você Atua</h2><p>Os horários de cada dia no 0800, no chat e o almoço'+(atu&&atu.g?' · grupo '+esc(atu.g):'')+'.</p></div><div class="semtabs">'+sems.map(function(s,i){ return '<button data-s="'+i+'" class="'+(i===semAtual?'ativa':'')+'">'+('0'+s[0]).slice(-2)+'–'+('0'+s[s.length-1]).slice(-2)+'/'+d.mes.slice(5)+'</button>'; }).join('')+'</div></div>'+

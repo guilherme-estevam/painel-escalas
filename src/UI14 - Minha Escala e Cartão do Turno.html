@@ -107,9 +107,9 @@ cartaoTurno = function(d){
   // itens do dia (frentes + almoço), em ordem
   var blocos = h.x ? blocosPadrao_(h.x, d.atuacao.m) : [[p.perfil==='GESTAO'?'ges':'ges', h.i, h.a||h.f]].concat(h.a?[['ges', hm(aMin(h.a)+60), h.f]]:[]);
   var itens=blocos.map(function(b){ return {k:b[0], ini:aMin(b[1]), fim:aMin(b[2])}; });
-  if(h.a) itens.push({k:'alm', ini:aMin(h.a), fim:aMin(h.a)+60});
+  if(h.a) itens.push({k:'alm', ini:aMin(h.a), fim:aMin(h.a)+60}); /* 01/12/2026: pausas programadas de 10 min */ var _pz=(d.atuacao&&d.atuacao.pz&&d.atuacao.pz[String(alvo)])||[]; _pz.forEach(function(hh){ var m=aMin(hh); itens.push({k:'pz', ini:m, fim:m+10}); }); /* o trabalho é dividido nas pausas, como no almoço (só no desenho) */ if(_pz.length){ var _pzs=itens.filter(function(it){ return it.k==='pz'; }), _out=[]; itens.forEach(function(it){ if(it.k==='pz'||it.k==='alm'){ _out.push(it); return; } var partes=[{ini:it.ini, fim:it.fim}]; _pzs.forEach(function(p){ var nv=[]; partes.forEach(function(q){ if(p.fim<=q.ini||p.ini>=q.fim){ nv.push(q); return; } if(p.ini>q.ini) nv.push({ini:q.ini, fim:p.ini}); if(p.fim<q.fim) nv.push({ini:p.fim, fim:q.fim}); }); partes=nv; }); partes.forEach(function(q){ _out.push({k:it.k, ini:q.ini, fim:q.fim}); }); }); itens=_out; }
   itens.sort(function(a,b){ return a.ini-b.ini; });
-  var nome=function(k){ return k==='alm'?'Almoço':(TL_NOME[k]||'Trabalho'); };
+  var nome=function(k){ return k==='alm'?'Almoço':(k==='pz'?'Pausa':(TL_NOME[k]||'Trabalho')); };
   // agora, próximo e alerta
   var atual=null, prox=null;
   if(ehHoje){ itens.forEach(function(it){ if(minAgora>=it.ini && minAgora<it.fim) atual=it; if(it.ini>minAgora && (!prox || it.ini<prox.ini)) prox=it; }); }
@@ -121,8 +121,7 @@ cartaoTurno = function(d){
     var fimT=aMin(h.f), txt='', det='', faltaFim=fimT-minAgora;
     var falta = prox ? prox.ini-minAgora : 0, muda = prox && !(atual && atual.k===prox.k && atual.fim===prox.ini);
     if(muda && falta>0 && falta<=15){
-      if(minAgora<aMin(h.i)){ txt='Seu turno começa em '+falta+' min'; det='Você começa no '+nome(prox.k)+', às '+hm(prox.ini)+'.'; }
-      else if(prox.k==='alm'){ txt='Em '+falta+' min começa o seu almoço'; det='Pausa das '+hm(prox.ini)+' às '+hm(prox.fim)+'.'; }
+      if(minAgora<aMin(h.i)){ txt='Seu turno começa em '+falta+' min'; det='Você começa no '+nome(prox.k)+', às '+hm(prox.ini)+'.'; } else if(prox.k==='pz'){ txt='Em '+falta+' min começa a sua pausa'; det='Pausa de 10 min, das '+hm(prox.ini)+' às '+hm(prox.fim)+'.'; } else if(prox.k==='alm'){ txt='Em '+falta+' min começa o seu almoço'; det='Pausa das '+hm(prox.ini)+' às '+hm(prox.fim)+'.'; }
       else if(atual && atual.k==='alm'){ txt='Em '+falta+' min você volta do almoço para o '+nome(prox.k); det='Às '+hm(prox.ini)+', até '+hm(prox.fim)+'.'; }
       else { txt='Em '+falta+' min você vai para o '+nome(prox.k); det='A partir das '+hm(prox.ini)+', até '+hm(prox.fim)+'.'; }
     } else if(!prox && atual && atual.k!=='alm' && faltaFim>0 && faltaFim<=15){ txt='Seu turno termina em '+faltaFim+' min'; det='Saída às '+h.f+'.'; }
@@ -132,12 +131,12 @@ cartaoTurno = function(d){
   var t0=Math.floor(aMin(h.i)/60)*60, t1=Math.ceil(aMin(h.f)/60)*60; if(t1-t0<120) t1=t0+120;
   var pct=function(m){ return ((m-t0)/(t1-t0)*100); };
   var segs=itens.map(function(it){ var w=pct(it.fim)-pct(it.ini), passou=ehHoje && it.fim<=minAgora;
-    return '<span class="seg '+(it.k==='alm'?'alm':(TL_COR[it.k]||'fges'))+(passou?' passou':'')+'" style="left:'+pct(it.ini)+'%;width:calc('+w+'% - 3px);margin-left:1.5px" title="'+nome(it.k)+': '+hm(it.ini)+' às '+hm(it.fim)+'">'+(w>9?esc(nome(it.k)):'')+(w>13?'<small>'+hm(it.ini)+'–'+hm(it.fim)+'</small>':'')+'</span>'; }).join('');
+    return '<span class="seg '+(it.k==='alm'?'alm':(it.k==='pz'?'fpz':(TL_COR[it.k]||'fges')))+(passou?' passou':'')+'" style="left:'+pct(it.ini)+'%;width:calc('+w+'% - 3px);margin-left:1.5px" title="'+nome(it.k)+': '+hm(it.ini)+' às '+hm(it.fim)+'">'+(w>9?esc(nome(it.k)):'')+(w>13?'<small>'+hm(it.ini)+'–'+hm(it.fim)+'</small>':'')+'</span>'; }).join('');
   var regua=''; for(var m=t0; m<=t1; m+=60) regua+='<span style="left:'+pct(m)+'%">'+(m/60)+'h</span>';
   var agl = (ehHoje && minAgora>=t0 && minAgora<=t1) ? '<div class="agl" style="left:'+pct(minAgora)+'%"><b>agora '+hm(minAgora)+'</b></div>' : '';
   var agenda='<div class="agenda">'+itens.map(function(it){ var est = !ehHoje ? '' : it.fim<=minAgora ? 'passou' : (atual===it ? 'agora' : (prox===it ? 'prox' : ''));
     var tag = est==='passou' ? '✓ concluído' : est==='agora' ? 'agora' : est==='prox' ? (it.ini-minAgora<=60 ? 'em '+(it.ini-minAgora)+' min' : 'a seguir') : '';
-    return '<div class="it '+est+'"><i style="'+(it.k==='alm'?'background:repeating-linear-gradient(135deg,#F1C9A5 0 3px,#FFF1E6 3px 6px)':'background:'+(TL_HEX[it.k]||'#55556a'))+'"></i><span><b>'+esc(nome(it.k))+'</b></span><span class="h">'+hm(it.ini)+' – '+hm(it.fim)+' <span class="d">'+durTxt(it.fim-it.ini)+'</span></span>'+(tag?'<span class="tag">'+esc(tag)+'</span>':'<span></span>')+'</div>'; }).join('')+'</div>';
+    return '<div class="it '+est+(it.k==='pz'?' pz':'')+'"><i style="'+(it.k==='alm'?'background:repeating-linear-gradient(135deg,#F1C9A5 0 3px,#FFF1E6 3px 6px)':(it.k==='pz'?'background:repeating-linear-gradient(135deg,#B9CFE8 0 3px,#EEF4FB 3px 6px)':'background:'+(TL_HEX[it.k]||'#55556a')))+'"></i><span><b>'+esc(nome(it.k))+'</b></span><span class="h">'+hm(it.ini)+' – '+hm(it.fim)+' <span class="d">'+durTxt(it.fim-it.ini)+'</span></span>'+(tag?'<span class="tag">'+esc(tag)+'</span>':'<span></span>')+'</div>'; }).join('')+'</div>';
   el.innerHTML='<div class="t2top"><div class="rot">'+esc(rot)+'</div><div class="tit">'+esc(quando)+' · '+h.i+' às '+h.f+'</div>'+(sub?'<div class="sub">'+esc(sub)+'</div>':'')+agoraHtml+alertaHtml+'</div>'+
     '<div class="t2pan"><div class="tl"><div class="trilho">'+segs+'</div>'+agl+'<div class="regua">'+regua+'</div></div>'+agenda+'</div>';
   inserir();

@@ -881,7 +881,7 @@ function apiAderencia(token, ini, fim) {
       const x = atu && atu.d ? atu.d[String(dia)] : null;
       if (!x) { o[d] = { s: 'SEM', p: pr }; return; }
       let bl = []; try { bl = blocosPadrao_(x, atu.m).map(function (b) { return [AREA[b[0]] || b[0], b[1], b[2]]; }); } catch (e) { bl = []; }
-      o[d] = { s: 'T', i: x[0], a: x[1] || '', f: x[2], b: bl, p: pr }; tem = true;
+      o[d] = { s: 'T', i: x[0], a: x[1] || '', f: x[2], b: bl, p: pr, pz: (atu.pz && atu.pz[String(dia)]) || [] }; tem = true;
     });
     if (tem || tw[p.email]) dias[p.email] = o;
   });
