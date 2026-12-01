@@ -332,6 +332,12 @@ td.tot{font-weight:700;font-variant-numeric:tabular-nums}
   </form>
 </div>
 
+<script>
+/* 30/11/2026 diagnóstico: envia erros do navegador para o registro de execuções */
+window.__errosEnviados=0; function __reportarErro(t){ try{ if(window.__errosEnviados++>8) return; google.script.run.apiErroCliente(String(t).slice(0,4000)); }catch(_){} }
+window.addEventListener('error', function(e){ __reportarErro('onerror: '+e.message+' @ '+e.filename+':'+e.lineno+':'+e.colno+' | '+((e.error&&e.error.stack)||'')); });
+window.addEventListener('unhandledrejection', function(e){ __reportarErro('promessa: '+((e.reason&&(e.reason.stack||e.reason))||'')); });
+</script>
 <script><?!= validarEscala_.toString() ?></script>
 <script>
 var LINK_SENHA = <?!= JSON.stringify(linkSenha) ?>;
@@ -417,7 +423,7 @@ function iniciar(){
   if(!t){ form('fLogin'); return; }
   estado.token = t; mostrar('telaCarregando');
   chamar('apiInicio', t).then(function(d){ estado.dados = d; estado.mes = estado.mes || d.mesInicial; montarApp(); atualizarSino(); })
-  .catch(function(e){ apagarToken(); form('fLogin'); if(!/SESSAO_INVALIDA/.test(String(e))) aviso('avLogin','erro','Não foi possível carregar o painel. Entre novamente.'); });
+  .catch(function(e){ apagarToken(); form('fLogin'); try{ console.error('[painel] falha ao carregar:', e, e && e.stack); }catch(_){} try{ __reportarErro('iniciar: '+((e&&e.stack)||e)); }catch(_){} if(!/SESSAO_INVALIDA/.test(String(e))) aviso('avLogin','erro','Não foi possível carregar o painel. Entre novamente. — detalhe: '+String((e && (e.message||e)) || e).slice(0,220)); });
 }
 function ehGestao(){ return estado.dados && estado.dados.eu.perfil==='GESTAO'; }
 function montarApp(){

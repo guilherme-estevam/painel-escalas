@@ -365,7 +365,7 @@ function ajustesFilaDoDia_(data) {
 }
 function apiAjustesFila(token, data) {
   const ctx = sessao_(token); exigirGestao_(ctx); data = dataIso_(data) || hojeIso_();
-  let feitos = {}; try { feitos = JSON.parse(PropertiesService.getScriptProperties().getProperty('filaok_' + data) || '{}'); } catch (e) { feitos = {}; }
+  let feitos = {}; try { feitos = filaOkLer_(data); } catch (e) { feitos = {}; }
   const itens = afFiltrarPresenca_(data, ajustesFilaDoDia_(data));
   itens.forEach(function (it) { if (it.chaveAnt && feitos[it.chaveAnt] && !feitos[it.chave]) feitos[it.chave] = feitos[it.chaveAnt]; }); // marcado como feito antes da mudança de horário
   return { data: data, itens: itens, feitos: feitos };
@@ -375,7 +375,7 @@ function apiAjusteFilaFeito(token, data, chave, feito) {
   const ctx = sessao_(token); exigirGestao_(ctx); data = dataIso_(data); if (!data || !chave) throw new Error('Ajuste inválido.');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const pr = PropertiesService.getScriptProperties(), k = 'filaok_' + data; let m = {}; try { m = JSON.parse(pr.getProperty(k) || '{}'); } catch (e) { m = {}; }
+    const pr = PropertiesService.getScriptProperties(), k = 'filaok_' + data; let m = {}; try { m = filaOkLer_(data); } catch (e) { m = {}; }
     const quando = agoraIso_(), quem = { por: ctx.email, nome: nomeCurto_((ctx.pessoa && ctx.pessoa.nome) || ctx.email), em: quando.slice(11, 16), quando: quando };
     [].concat(chave).slice(0, 300).forEach(function (k) { k = String(k); if (feito) { if (!m[k]) m[k] = quem; } else delete m[k]; }); // um ou vários ("marcar todos")
     pr.setProperty(k, JSON.stringify(m)); return { ok: true, feitos: m };
@@ -889,4 +889,45 @@ function apiAderencia(token, ini, fim) {
     dias: dias, tw: tw, fer: feriadosEntre_(ini, fim, true).map(function (f) { return { d: f.data, n: f.nome }; }) };
   aderCacheGravar_(ck, out, 600);
   return out;
+}
+
+
+/* ===================== 30/11/2026: marcações de "feito" dos Ajustes de Fila =====================
+ * Os dias recentes ficam nas propriedades do script (filaok_AAAA-MM-DD). Os dias com mais de 2 dias
+ * vão para a aba FilaOkHistorico (arquivarFilaOkAntigos, todo dia de madrugada), para o espaço interno
+ * do painel não encher. A leitura procura primeiro nas propriedades e depois na aba. */
+function filaOkLer_(data) {
+  filaOkArquivarDoDia_();
+  const s = PropertiesService.getScriptProperties().getProperty('filaok_' + data);
+  if (s) { try { return JSON.parse(s); } catch (e) { return {}; } }
+  try {
+    const sh = db_().getSheetByName('FilaOkHistorico'); if (!sh || sh.getLastRow() < 2) return {};
+    const f = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(String(data)).matchEntireCell(true).findNext();
+    if (!f) return {};
+    return JSON.parse(String(sh.getRange(f.getRow(), 2).getValue() || '{}'));
+  } catch (e) { return {}; }
+}
+function arquivarFilaOkAntigos() {
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(2000)) return;
+  try {
+    const tz = Session.getScriptTimeZone(), lim = Utilities.formatDate(new Date(Date.now() - 2 * 86400000), tz, 'yyyy-MM-dd');
+    const pr = PropertiesService.getScriptProperties(), all = pr.getProperties(), ss = db_();
+    const ks = Object.keys(all).filter(function (k) { return /^filaok_\d{4}-\d{2}-\d{2}$/.test(k) && k.slice(7) < lim; }).sort();
+    if (!ks.length) return;
+    let sh = ss.getSheetByName('FilaOkHistorico');
+    if (!sh) { sh = ss.insertSheet('FilaOkHistorico'); sh.getRange(1, 1, 1, 3).setValues([['data', 'feitos_json', 'arquivado_em']]); }
+    sh.getRange(1, 1, sh.getMaxRows(), 3).setNumberFormat('@');
+    const agora = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd'T'HH:mm:ss"), linha = {};
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r, i) { linha[String(r[0])] = i + 2; });
+    ks.forEach(function (k) { const d = k.slice(7); if (linha[d]) sh.getRange(linha[d], 2, 1, 2).setValues([[String(all[k]), agora]]); else { sh.appendRow([d, String(all[k]), agora]); linha[d] = sh.getLastRow(); } });
+    SpreadsheetApp.flush();
+    ks.forEach(function (k) { const d = k.slice(7); if (String(sh.getRange(linha[d], 2).getValue()) === String(all[k])) pr.deleteProperty(k); });
+  } finally { lock.releaseLock(); }
+}
+/** Roda o arquivamento no máximo uma vez por dia, na primeira abertura dos Ajustes de Fila (sem acionador). */
+function filaOkArquivarDoDia_() {
+  try {
+    const c = CacheService.getScriptCache(), k = 'filaok_arq_' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+    if (c.get(k)) return; c.put(k, '1', 21600); arquivarFilaOkAntigos();
+  } catch (e) { /* só manutenção */ }
 }
