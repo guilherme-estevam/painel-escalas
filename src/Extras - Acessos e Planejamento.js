@@ -67,7 +67,7 @@ function ladoValido_(c, email, dFolga, dTrab) {
   if (emAfast_(c, email, dFolga) || emAfast_(c, email, dTrab)) motivos.push(p.nome + ' está de férias ou licença numa das datas.');
   const novo = s.slice(0, i) + 'F' + s.slice(i + 1); const novo2 = novo.slice(0, j) + 'T' + novo.slice(j + 1);
   const viz = function (d) { return c.pub[mesDelta_(c.mes, d) + '|' + email] || ''; };
-  const v = validarEscala_({ mes: c.mes, dias: novo2, ant: viz(-1), prox: viz(1), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo });
+  const v = validarEscala_({ mes: c.mes, dias: novo2, ant: viz(-1), prox: viz(1), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo }); /* 01/12/2026: nas trocas, dias ainda não publicados do mês (em branco) não barram a troca; as demais regras continuam */ v.erros = (v.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); v.ok = !v.erros.length;
   const vAntes = validarEscala_({ mes: c.mes, dias: s, ant: viz(-1), prox: viz(1), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo });
   if (!motivos.length) v.erros.forEach(function (e) { motivos.push(p.nome + ': ' + e.msg); });
   return { ok: motivos.length === 0, motivos: motivos, antes: s, depois: novo2, v: v, vAntes: vAntes, p: p };
