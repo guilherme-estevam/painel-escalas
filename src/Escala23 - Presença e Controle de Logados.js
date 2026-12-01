@@ -580,7 +580,7 @@ function apiDefinirPresenca(token, data, emails, status) {
 
 /** Gestão: dashboard do mês. Mesmas regras do controle do dia; dias futuros não contam. */
 function apiControleLogadosMes(token, mes) {
-  const ctx = sessao_(token); exigirGestao_(ctx);
+  const ctx = sessao_(token); exigirGestao_(ctx); atPerCompletarTalvez_();
   const hoje = hojeIso_(); mes = /^\d{4}-\d{2}$/.test(String(mes || '')) ? String(mes) : hoje.slice(0, 7);
   const ag = agoraMinFort_(), ini = presInicio_(), teste = contasTeste_();
   const nDias = new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).getDate(), dias = [];
@@ -693,6 +693,7 @@ function apiPresencaMapa(token, data) {
 /** Mesmo resultado do Controle de Logados, guardado para toda a gestão (hoje: dentro do mesmo minuto do relógio; outros dias: 1 minuto) e limpo a cada registro. */
 function apiControleLogados(token, data) {
   const ctx = sessao_(token); exigirGestao_(ctx); data = dataIso_(data) || hojeIso_();
+  atPerCompletarTalvez_(); /* 01/12/2026: atestados lançados antes da escala do mês ser publicada */
   const c = CacheService.getScriptCache(), k = 'lgDia2_' + data + (data === hojeIso_() ? '_' + agoraMinFort_() : ''); let r = null;
   try { const g = c.get(k); if (g) r = JSON.parse(g); } catch (e) { r = null; }
   if (!r) { r = apiControleLogadosCalc_(token, data); try { const s = JSON.stringify(r); if (s.length < 95000) c.put(k, s, 60); } catch (e) { /* sem cache */ } }

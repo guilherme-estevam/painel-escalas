@@ -298,8 +298,11 @@ function apiPublicar(token, mes, emails) {
       t.sh.getRange(2, 1, vals.length, t.cab.length).setValues(celTexto_(vals));
     }
     logLote_(logs); notificar_(notifs); try { emailEscala_(mailEsc, mes, nomeCurto_(ctx.pessoa.nome)); } catch (e) { /* o e-mail nunca atrapalha a publicação */ }
-    return { ok: true, publicados: publicados, bloqueados: bloqueados, op: op };
+    var res = { ok: true, publicados: publicados, bloqueados: bloqueados, op: op };
   } finally { lock.releaseLock(); }
+  /* 01/12/2026: atestado já lançado que pega dias deste mês passa a valer nos dias de trabalho recém-publicados */
+  if (res.publicados.length) { try { atPerCompletar_(res.publicados.map(function (x) { return x.email; })); } catch (e) { /* nunca atrapalha a publicação */ } }
+  return res;
 }
 
 /* ---------------------------------------------------------------------

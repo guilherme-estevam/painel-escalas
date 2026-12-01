@@ -72,6 +72,33 @@ function atPerSalvar_(email, ini, fim, por) { const ss = db_(); let sh = ss.getS
   sh.appendRow([String(email).toLowerCase(), ini, fim, por || '', agoraIso_()]); }
 function atPerLer_() { const sh = db_().getSheetByName(ABA_AT_PER); if (!sh || sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues().map(function (r) { return { email: String(r[0]).toLowerCase(), ini: String(r[1]).slice(0, 10), fim: String(r[2]).slice(0, 10) }; }); }
+/** 01/12/2026: atestado lançado antes da escala do mês seguinte ser publicada ficava sem os dias desse mês
+ *  (na hora eram "sem escala"). Aqui, para cada período salvo, os dias de trabalho da escala publicada que ainda
+ *  não têm nenhum registro recebem Atestado (mesmo autor e horário do lançamento). Dia que já tem registro
+ *  (inclusive um atestado tirado de volta para o automático) não muda. Roda ao publicar escala e no Controle de Logados. */
+function atPerCompletar_(soEmails) {
+  const sh = db_().getSheetByName(ABA_AT_PER); if (!sh || sh.getLastRow() < 2) return 0;
+  const lim = lgSomaDia_(hojeIso_(), -60), so = soEmails ? soEmails.map(function (e) { return String(e).trim().toLowerCase(); }) : null, ok = /^\d{4}-\d{2}-\d{2}$/;
+  const pers = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getDisplayValues().map(function (r) { return { email: String(r[0]).trim().toLowerCase(), ini: String(r[1]).slice(0, 10), fim: String(r[2]).slice(0, 10), por: String(r[3] || ''), em: String(r[4] || '') }; })
+    .filter(function (p) { return /@/.test(p.email) && ok.test(p.ini) && ok.test(p.fim) && p.fim >= lim && (!so || so.indexOf(p.email) >= 0); });
+  if (!pers.length) return 0;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return 0;
+  const novos = [], dias = {};
+  try {
+    abaPres_(); delete MEMO_[ABA_PRES];
+    const tem = {}; tabela_(ABA_PRES).linhas.forEach(function (l) { tem[String(l.data) + '|' + String(l.email).toLowerCase()] = 1; });
+    pers.forEach(function (p) { let r; try { r = presPeriodoDias_(p.email, p.ini, p.fim); } catch (e) { return; }
+      r.trab.forEach(function (d) { const k = d + '|' + p.email; if (tem[k]) return; tem[k] = 1; dias[d] = 1;
+        novos.push({ data: d, email: p.email, status: 'ATESTADO', origem: 'GESTAO', registrado_em: p.em || agoraIso_(), registrado_por: p.por || 'sistema' }); }); });
+    if (novos.length) { appendLinhas_(ABA_PRES, novos); delete MEMO_[ABA_PRES]; }
+  } finally { lock.releaseLock(); }
+  if (novos.length) { presPendLimpar_(); Object.keys(dias).forEach(function (d) { lgDiaLimpar_(d); }); try { log_('sistema', 'ATESTADO_COMPLETADO', 'Presenca', '', '', null, { dias: novos.map(function (n) { return n.email.split('@')[0] + ' ' + n.data; }).join(', ').slice(0, 1500) }); } catch (e) { } }
+  return novos.length;
+}
+/** No máximo a cada 10 minutos (sem acionador): roda o completar na abertura do Controle de Logados. */
+function atPerCompletarTalvez_() {
+  try { const c = CacheService.getScriptCache(); if (c.get('atPerComp')) return; c.put('atPerComp', '1', 600); atPerCompletar_(); } catch (e) { /* só manutenção */ }
+}
 /** Gestão: lança o atestado por período (mesma regra de antes) e guarda o período escolhido, para mostrar início, fim e dias corridos. */
 function apiAtestadoPeriodo(token, ini, fim, email, status) {
   const r = apiDefinirPresencaPeriodo(token, ini, fim, email, status);
