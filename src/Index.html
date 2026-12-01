@@ -422,7 +422,7 @@ function iniciar(){
   var t = estado.token || lerToken();
   if(!t){ form('fLogin'); return; }
   estado.token = t; mostrar('telaCarregando');
-  chamar('apiInicio', t).then(function(d){ estado.dados = d; estado.mes = estado.mes || d.mesInicial; montarApp(); atualizarSino(); })
+  chamar('apiInicio', t).then(function(d){ estado.dados = d; estado.mes = estado.mes || (function(){ /* 01/12/2026: abre no mês atual (mes_inicial é só o primeiro mês da lista) */ var m=hojeLocal().slice(0,7), ini=d.mesInicial; return (ini && m<ini) || (ini && m>mesDelta(ini,12)) ? ini : m; })(); montarApp(); atualizarSino(); })
   .catch(function(e){ apagarToken(); form('fLogin'); try{ console.error('[painel] falha ao carregar:', e, e && e.stack); }catch(_){} try{ __reportarErro('iniciar: '+((e&&e.stack)||e)); }catch(_){} if(!/SESSAO_INVALIDA/.test(String(e))) aviso('avLogin','erro','Não foi possível carregar o painel. Entre novamente. — detalhe: '+String((e && (e.message||e)) || e).slice(0,220)); });
 }
 function ehGestao(){ return estado.dados && estado.dados.eu.perfil==='GESTAO'; }
