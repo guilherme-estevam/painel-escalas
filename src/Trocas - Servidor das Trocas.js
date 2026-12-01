@@ -119,7 +119,7 @@ function previaTroca_(emailA, emailB, dA, dB, ignorarTrocaId) {
   });
   const montar = function (p, antes, depois) {
     const vAntes = validarEscala_({ mes: mes, dias: antes, ant: pub[ant + '|' + p.email] || '', prox: pub[prox + '|' + p.email] || '', afast: af[p.email] || [], segSex: p.segSex, ferOff: fo });
-    const vDep = validarEscala_({ mes: mes, dias: depois, ant: pub[ant + '|' + p.email] || '', prox: pub[prox + '|' + p.email] || '', afast: af[p.email] || [], segSex: p.segSex, ferOff: fo });
+    const vDep = validarEscala_({ mes: mes, dias: depois, ant: pub[ant + '|' + p.email] || '', prox: pub[prox + '|' + p.email] || '', afast: af[p.email] || [], segSex: p.segSex, ferOff: fo }); /* 01/12/2026: nas trocas, dias ainda não publicados do mês (em branco) não barram a troca; as demais regras continuam */ [vAntes, vDep].forEach(function (vv) { vv.erros = (vv.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); vv.ok = !vv.erros.length; });
     // semanas afetadas (dom-sáb) com as datas da troca
     const semanas = [];
     [dA, dB].forEach(function (d) {
