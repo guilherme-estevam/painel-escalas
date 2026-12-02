@@ -47,14 +47,14 @@ function desligColuna_() {
   elegivel_ = function (email) { const r = _el.apply(this, arguments); if (!r) return r; const d = desligDe_(email); return (d && hojeIso_() > d) ? null : r; };
   // lista de pessoas: quando uma tela pede um dia específico, quem saiu antes desse dia fica de fora
   const _pe = pessoasEscala_;
-  pessoasEscala_ = function () { const l = _pe.apply(this, arguments); if (!DESL_REF_) return l; return l.filter(function (p) { const d = desligDe_(p.email); return !d || DESL_REF_ <= d; }); };
+  pessoasEscala_ = function () { const l = _pe.apply(this, arguments); if (!DESL_REF_) return l; return l.filter(function (p) { const d = desligDe_(p.email); return !d || DESL_REF_ < d; /* 01/12/2026: na data do desligamento a pessoa já não aparece */ }); };
   const comRef = function (fn, ref) { const ant = DESL_REF_; DESL_REF_ = ref; try { return fn(); } finally { DESL_REF_ = ant; } };
   // Visão Operacional e Controle de Logados do dia (o Controle de Logados usa a Visão por dentro)
   const _vd = apiVisaoDia;
   apiVisaoDia = function (token, data) { const a = arguments, t = this; return comRef(function () { return _vd.apply(t, a); }, dataIso_(data) || hojeIso_()); };
   // Controle de Logados do mês: dias depois do desligamento não entram
   const _pm = presMesAtual_;
-  presMesAtual_ = function () { return _pm.apply(this, arguments).filter(function (x) { const d = desligDe_(x.email); return !d || x.data <= d; }); };
+  presMesAtual_ = function () { return _pm.apply(this, arguments).filter(function (x) { const d = desligDe_(x.email); return !d || x.data < d; /* 01/12/2026: só até o dia anterior ao desligamento */ }); };
   // report de atrasos: lista do dia
   if (typeof repEntLista_ === 'function') { const _re = repEntLista_; repEntLista_ = function (data) { const a = arguments, t = this; return comRef(function () { return _re.apply(t, a); }, data); }; }
   // janela Escala e Presença no Mês: depois do último dia aparece "Desligado"

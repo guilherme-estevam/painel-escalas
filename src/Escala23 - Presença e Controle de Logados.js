@@ -336,17 +336,17 @@ function ajustesFilaDoDia_(data) {
     const dia = +d.slice(8); if ((l.dias_publicados || '').charAt(dia - 1) !== 'T') return null;
     const atu = atuacaoDe_({ atuacao: l.atuacao_publicada || '' }), x = atu && atu.d ? atu.d[String(dia)] : null; if (!x) return null;
     const bl = blocosPadrao_(x, atu.m).filter(function (b) { return FILAS.indexOf(b[0]) >= 0; }).sort(function (a, b) { return a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0; });
-    bl.alm = x[1] || ''; return bl;
+    bl.alm = x[1] || ''; bl.pz = (atu.pz && atu.pz[String(dia)]) || []; return bl;
   };
   const mi = function (h) { const p = String(h || '').split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
   const menos10 = function (h) { const p = h.split(':'), n = (+p[0]) * 60 + (+p[1]) - 10; return ('0' + Math.floor(n / 60)).slice(-2) + ':' + ('0' + (n % 60)).slice(-2); };
   const ev = [];
   pessoasEscala_().forEach(function (p) {
-    if (p.perfil !== 'AGENTE') return;
+    if (p.perfil !== 'AGENTE') return; const _dsl = desligDe_(p.email); if (_dsl && data >= _dsl) return; /* 01/12/2026: na data do desligamento não entra nos ajustes */
     const bl = frentes(p.email, data); if (!bl || !bl.length) return;
     let fch = filasCh[p.email] || ''; if (fch && listaF.indexOf(fch) < 0) fch = ''; const temChat = bl.some(function (b) { return b[0] === 'chat'; });
     if (temChat && fch === 'Ticket RA') return;
-    const add = function (tipo, hora, de, para, extra) { const o = { chave: p.email + '|' + hora + '|' + para, tipo: tipo, filaChat: temChat ? (fds ? FPOS : fch) : '', semFila: !fds && temChat && !fch, hora: hora, pausa: tipo === 'muda' && !(extra && extra.almoco) ? menos10(hora) : '', email: p.email, nome: p.nome, coord: p.coord || '', de: de, para: para }; if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; }); ev.push(o); };
+    const add = function (tipo, hora, de, para, extra) { const o = { chave: p.email + '|' + hora + '|' + para, tipo: tipo, filaChat: temChat ? (fds ? FPOS : fch) : '', semFila: !fds && temChat && !fch, hora: hora, pausa: tipo === 'muda' && !(extra && extra.almoco) && !(bl.pz || []).some(function (h) { return mi(h) + 10 === mi(hora); }) ? menos10(hora) : '', /* na volta de uma pausa programada, como no almoço, sem Pós extra */ email: p.email, nome: p.nome, coord: p.coord || '', de: de, para: para }; if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; }); ev.push(o); };
     // fila anterior: a última frente do último dia trabalhado (até 10 dias, dentro do painel); sem esse dia, a pessoa é tratada como sem fila
     let ant = null;
     for (let k = 1; k <= 10; k++) { const d = mais(data, -k); if (d < inicioPainel) break; const b2 = frentes(p.email, d); if (b2 && b2.length) { ant = b2[b2.length - 1][0]; break; } }

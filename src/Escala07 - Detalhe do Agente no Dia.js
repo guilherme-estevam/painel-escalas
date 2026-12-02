@@ -18,7 +18,7 @@ function apiAgenteDia(token, email, data) {
     const l = linhas[d.slice(0, 7)]; const s = l && l.dias_publicados ? l.dias_publicados.charAt(+d.slice(8) - 1) : '';
     const a = af.filter(function (x) { return d >= x.inicio && d <= x.fim; })[0];
     const atu = l ? atuacaoDe_({ atuacao: l.atuacao_publicada || '' }) : null; const x = atu && atu.d ? atu.d[String(+d.slice(8))] : null;
-    const o = { data: d, sit: a ? a.tipo : (fo.indexOf(d) >= 0 && s !== 'T') ? 'FERIADO' : (s === 'T' ? 'T' : s === 'F' ? 'F' : 'SEM'), i: x ? x[0] : p.entrada, a: x ? (x[1] || '') : '', f: x ? x[2] : p.saida, blocos: null, porDia: !!x };
+    const o = { data: d, sit: a ? a.tipo : (fo.indexOf(d) >= 0 && s !== 'T') ? 'FERIADO' : (s === 'T' ? 'T' : s === 'F' ? 'F' : 'SEM'), i: x ? x[0] : p.entrada, a: x ? (x[1] || '') : '', f: x ? x[2] : p.saida, blocos: null, porDia: !!x, pz: (atu && atu.pz && atu.pz[String(+d.slice(8))]) || [] };
     if (o.sit === 'T') o.blocos = p.perfil === 'GESTAO' ? blocosPadrao_([o.i, o.a, o.f], [0, 0, 0]) : (x ? blocosPadrao_(x, atu.m) : null);
     return o;
   }

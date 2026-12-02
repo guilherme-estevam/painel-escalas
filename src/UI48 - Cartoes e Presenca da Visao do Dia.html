@@ -93,7 +93,7 @@ function vdnModal(qual) { var r = estado.vdUlt; if (!r) return; var g = VDN_GR.f
   try { w.querySelector('.modal').classList.add('modal-xl'); } catch (e) { }
   var extra = function (x) { var h = '';
     if (x.perfil !== 'AGENTE' && (qual === 'fer' || qual === 'sem')) h += '<span class="vdn-t" style="--k:#0E8A8A">Gestão</span>';
-    if (x.sit === 'T') { h += vdnAtuacoes(x) + (x.i ? '<span class="vdn-h">' + esc(x.i) + ' – ' + esc(x.f) + (x.a ? ' <small>· almoço ' + esc(x.a) + '</small>' : '') + '</span>' : ''); if (pres && x.perfil === 'AGENTE' && typeof vdpChip === 'function' && r.data === hojeLocal()) h += vdpChip(pres, pres.m[x.email]); }
+    if (x.sit === 'T') { h += vdnAtuacoes(x) + (x.i ? '<span class="vdn-h">' + esc(x.i) + ' – ' + esc(x.f) + (x.a ? ' <small>· almoço ' + esc(x.a) + '</small>' : '') + ((x.pz && x.pz.length) ? ' <small>· pausas ' + x.pz.map(esc).join(' e ') + '</small>' : '') + '</span>' : ''); if (pres && x.perfil === 'AGENTE' && typeof vdpChip === 'function' && r.data === hojeLocal()) h += vdpChip(pres, pres.m[x.email]); }
     else if (x.sit === 'F') h += '<span class="vdn-t" style="--k:#7B61C9">Folga</span>';
     else if (x.sit === 'FERIAS' || x.sit === 'LICENCA') { var a = af[x.email]; h += '<span class="vdn-t" style="--k:' + (x.sit === 'FERIAS' ? '#C98A00' : '#3D7BE0') + '">' + (x.sit === 'FERIAS' ? 'Férias' : 'Licença') + '</span>' + (a ? '<span class="vdn-h">volta ' + dBr(somaDia(a.fim, 1)).slice(0, 5) + '</span>' : ''); }
     else h += '<span class="vdn-t" style="--k:#C62828">Sem escala</span>';

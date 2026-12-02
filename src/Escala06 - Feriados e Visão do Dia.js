@@ -32,7 +32,7 @@ function apiVisaoDia(token, data, rascunho) {
     const c = dias ? (dias.charAt(dia - 1) || '.') : '';
     const atu = l ? atuacaoDe_({ atuacao: rascunho ? l.atuacao : (l.atuacao_publicada || '') }) : null;
     const x = atu && atu.d ? atu.d[String(dia)] : null;
-    const o = { email: p.email, nome: p.nome, coord: p.coord, cargo: p.cargo, perfil: p.perfil, sit: af[p.email] || (c === 'T' ? 'T' : c === 'F' ? 'F' : c === '.' ? 'V' : 'SEM'), i: x ? x[0] : p.entrada, a: x ? (x[1] || '') : '', f: x ? x[2] : p.saida, porDia: !!x, blocos: null, padrao: false };
+    const o = { email: p.email, nome: p.nome, coord: p.coord, cargo: p.cargo, perfil: p.perfil, sit: af[p.email] || (c === 'T' ? 'T' : c === 'F' ? 'F' : c === '.' ? 'V' : 'SEM'), i: x ? x[0] : p.entrada, a: x ? (x[1] || '') : '', f: x ? x[2] : p.saida, porDia: !!x, blocos: null, padrao: false, pz: (atu && atu.pz && atu.pz[String(dia)]) || [] };
     if (o.sit === 'T') {
       if (p.perfil === 'GESTAO') o.blocos = blocosPadrao_([o.i, o.a, o.f], [0, 0, 0]);
       else if (x) { o.blocos = blocosPadrao_(x, atu.m); o.padrao = !(x[3] && x[3].length); }
