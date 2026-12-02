@@ -83,7 +83,7 @@ function previaTroca_(emailA, emailB, dA, dB, ignorarTrocaId) {
   if (!dA || !dB) return { ok: false, motivos: ['Escolha as duas datas.'] };
   if (dA === dB) return { ok: false, motivos: [MSG_SEM_TROCA_HORARIO] }; // troca de horário desativada (Escala22)
   const mes = dA.slice(0, 7);
-  if (dB.slice(0, 7) !== mes) return { ok: false, motivos: ['As duas datas precisam ser do mesmo mês.'] };
+  if (dB.slice(0, 7) !== mes) return previaTrocaVirada_(emailA, emailB, dA, dB, ignorarTrocaId); /* 02/12/2026: troca na mesma semana atravessando o mês */
   if (emailA === emailB) return { ok: false, motivos: ['Não é possível trocar consigo mesmo.'] };
   const pessoas = {}; pessoasEscala_().forEach(function (p) { pessoas[p.email] = p; });
   const A = pessoas[emailA], B = pessoas[emailB];
@@ -284,7 +284,7 @@ function apiTrocaDecidir(token, id, aprovar, obs) {
       return { ok: false, msg: 'A troca não foi efetivada porque deixou de ser válida: ' + pv.motivos.join(' ') };
     }
     // efetiva nas duas escalas (rascunho e publicada), na mesma gravação
-    const te = tabela_('Escalas'); const mes = pv.mes; const logs = [];
+    const te = tabela_('Escalas'); const mes = pv.mes; const logs = []; if (pv.virada) { trocaEfetivarVirada_(te, l, ctx, agora, id, logs); } else {
     const iA = +l.data_solicitante.slice(8) - 1, iB = +l.data_colega.slice(8) - 1;
     const rA = te.linhas.filter(function (x) { return x.mes === mes && x.email === l.solicitante; })[0];
     const rB = te.linhas.filter(function (x) { return x.mes === mes && x.email === l.colega; })[0];
@@ -312,7 +312,7 @@ function apiTrocaDecidir(token, id, aprovar, obs) {
         else { delete ja.d[kA]; if (hA) jb.d[kA] = hA; delete jb.d[kB]; if (hB) ja.d[kB] = hB; }
         rA[campo] = JSON.stringify(ja); rB[campo] = JSON.stringify(jb);
       });
-    } catch (e) { /* sem horários detalhados */ }
+    } catch (e) { /* sem horários detalhados */ } } /* fim do caminho de um mês só */
     const vals = te.linhas.map(function (x) { return te.cab.map(function (c) { return x[c] === undefined ? '' : String(x[c]); }); });
     te.sh.getRange(2, 1, vals.length, te.cab.length).setValues(celTexto_(vals));
     atualizarLinha_(t, l, { status: 'APROVADA', decisao_por: ctx.email, decisao_em: agora, efetivada_em: agora, obs_decisao: String(obs || '').slice(0, 200), resultado_validacao: 'OK na aprovação', atualizado_em: agora });
@@ -411,4 +411,80 @@ function apiHeadcountAplicar(token, csvTexto) {
     if (d.novos.length) notificar_([{ dest: 'GESTAO', tipo: 'HEADCOUNT', titulo: 'Novas pessoas no headcount', msg: d.novos.length + ' pessoa(s) entraram e aguardam liberação de acesso: ' + d.novos.map(function (n) { return n.nome; }).join(', '), ref: '' }]);
     return { ok: true, resultado: res, novos: d.novos };
   } catch (e) { return { ok: false, msg: e.message }; }
+}
+
+
+/* 02/12/2026 — Troca do agente com as duas datas em meses diferentes da mesma semana (ex.: 30/12 e 02/01).
+ * Mesmas checagens da troca normal; as regras da escala são conferidas em cada mês, com o outro mês (já trocado) como vizinho. */
+function previaTrocaVirada_(emailA, emailB, dA, dB, ignorarTrocaId) {
+  const motivos = [], mA = dA.slice(0, 7), mB = dB.slice(0, 7);
+  const semana = function (d) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - x.getUTCDay()); return Utilities.formatDate(x, 'UTC', 'yyyy-MM-dd'); };
+  if (semana(dA) !== semana(dB)) return { ok: false, motivos: ['As duas datas precisam ser da mesma semana (domingo a sábado).'] };
+  if (emailA === emailB) return { ok: false, motivos: ['Não é possível trocar consigo mesmo.'] };
+  const pessoas = {}; pessoasEscala_().forEach(function (p) { pessoas[p.email] = p; });
+  const A = pessoas[emailA], B = pessoas[emailB];
+  if (!A || !B) return { ok: false, motivos: ['As duas pessoas precisam ter acesso ao painel.'] };
+  if (A.perfil !== B.perfil) return { ok: false, motivos: ['As trocas são entre pessoas do mesmo perfil: agentes com agentes, gestão com gestão.'] };
+  if (A.perfil === 'AGENTE') [mA, mB].forEach(function (m) { if (!mesmaAtuacao_(emailA, emailB, m)) motivos.push('As trocas são entre pessoas da mesma atuação. Em ' + mesBr_(m) + ' ' + A.nome + ' atua em ' + nomeAtuacao_(grupoAtuacao_(emailA, m)) + ' e ' + B.nome + ' em ' + nomeAtuacao_(grupoAtuacao_(emailB, m)) + '.'); });
+  if (motivos.length) return { ok: false, motivos: motivos };
+  if (!mesmoHorarioCadastro_(A, B, mA)) return { ok: false, motivos: ['As trocas são entre pessoas com o mesmo horário. ' + A.nome + ' trabalha das ' + txtHorarioCad_(A, mA) + ' e ' + B.nome + ' das ' + txtHorarioCad_(B, mA) + '.'] };
+  const hdA = horarioDia_(emailA, dA), hdB = horarioDia_(emailB, dB), dm = function (d) { return d.slice(8) + '/' + d.slice(5, 7); };
+  if (hdA && hdB && (hdA.i !== hdB.i || hdA.f !== hdB.f)) return { ok: false, motivos: ['As trocas são entre dias do mesmo horário. Em ' + dm(dA) + ' ' + A.nome + ' trabalha das ' + hdA.i + ' às ' + hdA.f + ' e em ' + dm(dB) + ' ' + B.nome + ' trabalha das ' + hdB.i + ' às ' + hdB.f + '.'] };
+  const hoje = hojeIso_(); if (dA < hoje || dB < hoje) motivos.push('Só é possível trocar datas de hoje em diante.');
+  const pub = {}; tabela_('Escalas').linhas.forEach(function (l) { if (l.dias_publicados) pub[l.mes + '|' + l.email] = String(l.dias_publicados); });
+  const s = function (p, m) { return pub[m + '|' + p.email]; };
+  if (!s(A, mA) || !s(A, mB) || !s(B, mA) || !s(B, mB)) return { ok: false, motivos: ['As duas pessoas precisam ter a escala de ' + mesBr_(mA) + ' e de ' + mesBr_(mB) + ' publicadas.'] };
+  const fo = feriadosOffLista_(), af = {};
+  afastamentosEntre_(faixaMes_(mA).ini, faixaMes_(mB).fim).forEach(function (a) { (af[a.email] = af[a.email] || []).push(a); });
+  const emAfast = function (email, d) { return (af[email] || []).some(function (a) { return d >= a.inicio && d <= a.fim; }); };
+  [[A, dA], [A, dB], [B, dA], [B, dB]].forEach(function (x) { if (emAfast(x[0].email, x[1])) motivos.push(x[0].nome + ' está de férias ou licença em ' + dBr_(x[1]) + '.'); });
+  const iA = +dA.slice(8) - 1, iB = +dB.slice(8) - 1;
+  if (s(A, mA).charAt(iA) !== 'T' || s(B, mA).charAt(iA) !== 'F' || s(A, mB).charAt(iB) !== 'F' || s(B, mB).charAt(iB) !== 'T') return { ok: false, motivos: ['Para trocar, em ' + dm(dA) + ' ' + A.nome + ' trabalha e ' + B.nome + ' está de folga, e em ' + dm(dB) + ' ' + A.nome + ' está de folga e ' + B.nome + ' trabalha.'] };
+  const troca = function (str, i, c) { return str.slice(0, i) + c + str.slice(i + 1); }, novo = {};
+  novo[mA + '|' + A.email] = troca(s(A, mA), iA, 'F'); novo[mA + '|' + B.email] = troca(s(B, mA), iA, 'T');
+  novo[mB + '|' + A.email] = troca(s(A, mB), iB, 'T'); novo[mB + '|' + B.email] = troca(s(B, mB), iB, 'F');
+  const viz = function (m, d) { const y = +m.slice(0, 4), mo = +m.slice(5, 7) - 1 + d, yy = y + Math.floor(mo / 12), mm = ((mo % 12) + 12) % 12; return yy + '-' + ('0' + (mm + 1)).slice(-2); };
+  const ab = function (m) { return ['', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+m.slice(5)]; };
+  const montar = function (p) {
+    const r = { email: p.email, nome: p.nome, segSex: p.segSex, erros: [], avisos: [], semanas: [], novo: null }, txt = { da: [], dd: [], ta: [], td: [], wa: [], wd: [] };
+    [mA, mB].forEach(function (m) {
+      const vz = function (mm, dep) { return (dep && novo[mm + '|' + p.email]) || pub[mm + '|' + p.email] || ''; };
+      const base = { mes: m, afast: af[p.email] || [], segSex: p.segSex, ferOff: fo };
+      const vA = validarEscala_(Object.assign({}, base, { dias: s(p, m), ant: vz(viz(m, -1), false), prox: vz(viz(m, 1), false) }));
+      const vD = validarEscala_(Object.assign({}, base, { dias: novo[m + '|' + p.email], ant: vz(viz(m, -1), true), prox: vz(viz(m, 1), true) }));
+      [vA, vD].forEach(function (vv) { vv.erros = (vv.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); });
+      vD.erros.forEach(function (e) { r.erros.push(e.msg + ' (' + mesBr_(m) + ')'); });
+      r.avisos = r.avisos.concat((vD.avisos || []).concat(vD.pendencias || []).map(function (e) { return e.msg; }));
+      txt.da.push(vA.resumo.domingosFolga + ' em ' + ab(m)); txt.dd.push(vD.resumo.domingosFolga + ' em ' + ab(m)); txt.ta.push(vA.resumo.trabalho + ' em ' + ab(m)); txt.td.push(vD.resumo.trabalho + ' em ' + ab(m)); txt.wa.push(vA.resumo.domingosTrab + ' em ' + ab(m)); txt.wd.push(vD.resumo.domingosTrab + ' em ' + ab(m));
+    });
+    r.domAntes = txt.da.join(' · '); r.domDepois = txt.dd.join(' · '); r.trabAntes = txt.ta.join(' · '); r.trabDepois = txt.td.join(' · '); r.domTrabAntes = txt.wa.join(' · '); r.domTrabDepois = txt.wd.join(' · ');
+    const x = new Date(dA + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - x.getUTCDay()); const dias = [];
+    for (let k = 0; k < 7; k++) { const y = new Date(x.getTime()); y.setUTCDate(y.getUTCDate() + k); const iy = Utilities.formatDate(y, 'UTC', 'yyyy-MM-dd'), m = iy.slice(0, 7), ix = +iy.slice(8) - 1; dias.push({ data: iy, antes: (pub[m + '|' + p.email] || '').charAt(ix) || '.', depois: (novo[m + '|' + p.email] || pub[m + '|' + p.email] || '').charAt(ix) || '.', afast: emAfast(p.email, iy), troca: iy === dA || iy === dB }); }
+    r.semanas.push({ inicio: Utilities.formatDate(x, 'UTC', 'yyyy-MM-dd'), dias: dias });
+    return r;
+  };
+  const pA = montar(A), pB = montar(B);
+  pA.erros.forEach(function (m) { motivos.push(A.nome + ': ' + m); }); pB.erros.forEach(function (m) { motivos.push(B.nome + ': ' + m); });
+  return { ok: motivos.length === 0, motivos: motivos, mes: mA, dataA: dA, dataB: dB, pessoas: [pA, pB], virada: true };
+}
+/* 02/12/2026 — efetivação da troca entre meses: ajusta as linhas dos dois meses (dia inteiro, com pausas), rascunho e publicada */
+function trocaEfetivarVirada_(te, l, ctx, agora, id, logs) {
+  const r = solCalcularVirada_('TROCA_CASADA', { a: l.solicitante, b: l.colega, dA: l.data_solicitante, dB: l.data_colega, modo: 'DIAS' }, true);
+  if (r.erros && r.erros.length) throw new Error('Troca entre meses inválida: ' + r.erros.join(' '));
+  Object.keys(r.porMes).forEach(function (mes) { const set = r.porMes[mes]; Object.keys(set).forEach(function (email) {
+    const row = te.linhas.filter(function (x) { return x.mes === mes && x.email === email; })[0]; if (!row) return; const sx = set[email];
+    const antes = { dias: row.dias, dias_publicados: row.dias_publicados }; let pub = {}, ras = {};
+    try { pub = JSON.parse(row.atuacao_publicada || '{}'); } catch (e) { } try { ras = JSON.parse(row.atuacao || '{}'); } catch (e) { }
+    const np = solAplicarVersao_(String(row.dias_publicados), pub, sx), nr = solAplicarVersao_(String(row.dias || row.dias_publicados), ras, sx);
+    row.dias_publicados = np.dias; row.atuacao_publicada = JSON.stringify(np.atu); row.dias = nr.dias; row.atuacao = JSON.stringify(nr.atu);
+    row.versao = String(Number(row.versao || 0) + 1); row.atualizado_em = agora; row.atualizado_por = ctx.email; row.status = row.dias === row.dias_publicados ? 'PUBLICADA' : 'ALTERADA';
+    logs.push({ ator: ctx.email, acao: 'TROCA_EFETIVADA', tipo: 'Escala', registro: row.escala_id, afetado: row.email, antes: antes, depois: { dias: row.dias, dias_publicados: row.dias_publicados }, motivo: 'Troca ' + id, op: id });
+  }); });
+}
+
+/* 02/12/2026 — dias da própria escala publicada num mês (para a troca na semana que atravessa o mês) */
+function apiTrocaDiasMes(token, mes) {
+  const ctx = sessao_(token); mesValido_(mes);
+  const l = tabela_('Escalas').linhas.filter(function (x) { return x.mes === mes && x.email === ctx.email; })[0];
+  return { mes: mes, dias: l && l.dias_publicados ? String(l.dias_publicados) : '' };
 }

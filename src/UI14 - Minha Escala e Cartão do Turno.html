@@ -175,7 +175,7 @@ modalNovaTroca = function(dFolga){
   function desenharTrab(){
     if(!st.folga){ q('#nTrab').innerHTML='<div class="vazio-mini">Escolha primeiro, no calendário, o dia que quer folgar.</div>'; q('#pTrab').classList.add('off'); return; }
     q('#pTrab').classList.remove('off');
-    var op=semana(st.folga).filter(function(id){ return id.slice(0,7)===d.mes && id>=d.hoje && prazoOk(id,'00:00') && e.dias.charAt(+id.slice(8)-1)==='F' && !tipoAfast(af,id) && pend.indexOf(id)<0; });
+    /* 02/12/2026: semana que atravessa o mês (ex.: 27/12 a 02/01): busca a própria escala do outro mês */ st.viz=st.viz||{}; var semV=semana(st.folga), outroM=semV.map(function(id){ return id.slice(0,7); }).filter(function(m){ return m!==d.mes; })[0]; if(outroM && st.viz[outroM]===undefined){ st.viz[outroM]=null; chamar('apiTrocaDiasMes', estado.token, outroM).then(function(r){ st.viz[outroM]=(r&&r.dias)||''; desenharTrab(); atualizar(); }).catch(function(){ st.viz[outroM]=''; }); } var stDia=function(id){ return id.slice(0,7)===d.mes ? e.dias.charAt(+id.slice(8)-1) : String(st.viz[id.slice(0,7)]||'').charAt(+id.slice(8)-1); }; var op=semV.filter(function(id){ return id>=d.hoje && prazoOk(id,'00:00') && stDia(id)==='F' && (id.slice(0,7)!==d.mes || !tipoAfast(af,id)) && pend.indexOf(id)<0; });
     if(st.trab && op.indexOf(st.trab)<0) st.trab='';
     if(!st.trab && op.length===1){ st.trab=op[0]; st.compat=null; }
     q('#nTrab').innerHTML = op.length ? '<div class="dias-btn">'+op.map(function(id){ return '<button type="button" class="diabtn'+(id===st.trab?' on':'')+'" data-t="'+id+'">'+dSem(id)+'<small>dia de folga</small></button>'; }).join('')+'</div>'

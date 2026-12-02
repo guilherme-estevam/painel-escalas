@@ -58,6 +58,7 @@ function conflito_(c, email, datas, ignorarId) {
 }
 /** Valida a escala de quem passa a FOLGAR em dFolga e a TRABALHAR em dTrab. */
 function ladoValido_(c, email, dFolga, dTrab) {
+  if (String(dFolga).slice(0, 7) !== String(dTrab).slice(0, 7)) return ladoValidoVirada_(c, email, dFolga, dTrab); /* 02/12/2026 */
   const p = c.pessoas[email], s = c.pub[c.mes + '|' + email], motivos = [];
   if (!p) return { ok: false, motivos: ['Pessoa sem acesso ao painel.'] };
   if (!s) return { ok: false, motivos: [p.nome + ' ainda não tem a escala de ' + mesBr_(c.mes) + ' publicada.'] };
@@ -86,7 +87,7 @@ function checarDatas_(dFolga, dTrab, hoje) {
   dFolga = dataIso_(dFolga); dTrab = dataIso_(dTrab);
   if (!dFolga || !dTrab) return 'Escolha os dois dias.';
   if (dFolga === dTrab) return 'Escolha dois dias diferentes.';
-  if (dFolga.slice(0, 7) !== dTrab.slice(0, 7)) return 'Os dois dias precisam ser do mesmo mês.';
+  /* 02/12/2026: dias de meses diferentes valem se forem da mesma semana (ex.: 30/12 e 02/01) */
   if (semanaDe_(dFolga) !== semanaDe_(dTrab)) return 'Os dois dias precisam estar na mesma semana (domingo a sábado), para manter 5 dias de trabalho e 2 de folga.';
   if (dFolga < hoje || dTrab < hoje) return 'Só é possível trocar dias de hoje em diante.';
   return '';
@@ -339,4 +340,25 @@ function testesExtras() {
   let erro = ''; try { apiAcessos('0'.repeat(64), {}); } catch (e) { erro = e.message; }
   ok('Acessos sem sessão é recusado', /SESSAO_INVALIDA/.test(erro));
   Logger.log(r.join('\n')); return r;
+}
+
+/* 02/12/2026 — lado de uma pessoa numa troca com os dias em meses diferentes da mesma semana: confere cada dia no mês dele e valida os dois meses */
+function ladoValidoVirada_(c, email, dFolga, dTrab) {
+  const p = c.pessoas[email], mF = dFolga.slice(0, 7), mT = dTrab.slice(0, 7), sF = c.pub[mF + '|' + email], sT = c.pub[mT + '|' + email], motivos = [];
+  if (!p) return { ok: false, motivos: ['Pessoa sem acesso ao painel.'] };
+  if (!sF || !sT) return { ok: false, motivos: [p.nome + ' ainda não tem a escala de ' + mesBr_(!sF ? mF : mT) + ' publicada.'] };
+  const i = +dFolga.slice(8) - 1, j = +dTrab.slice(8) - 1;
+  if (sF.charAt(i) !== 'T') motivos.push(p.nome + ' não trabalha em ' + dBr_(dFolga) + '.');
+  if (sT.charAt(j) !== 'F') motivos.push(p.nome + ' não está de folga em ' + dBr_(dTrab) + '.');
+  if (emAfast_(c, email, dFolga) || emAfast_(c, email, dTrab)) motivos.push(p.nome + ' está de férias ou licença numa das datas.');
+  const mod = {}; mod[mF] = sF.slice(0, i) + 'F' + sF.slice(i + 1); mod[mT] = sT.slice(0, j) + 'T' + sT.slice(j + 1);
+  const viz = function (m, d, dep) { const k = mesDelta_(m, d); return (dep && mod[k]) || c.pub[k + '|' + email] || ''; };
+  let v = null, vAntes = null;
+  [mF, mT].forEach(function (m) {
+    const vd = validarEscala_({ mes: m, dias: mod[m], ant: viz(m, -1, true), prox: viz(m, 1, true), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo });
+    vd.erros = (vd.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); vd.ok = !vd.erros.length;
+    if (m === mF) { v = vd; vAntes = validarEscala_({ mes: m, dias: c.pub[m + '|' + email], ant: viz(m, -1, false), prox: viz(m, 1, false), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo }); }
+    if (!motivos.length) vd.erros.forEach(function (e) { motivos.push(p.nome + ': ' + e.msg + ' (' + mesBr_(m) + ')'); });
+  });
+  return { ok: motivos.length === 0, motivos: motivos, antes: sF, depois: mod[mF], v: v, vAntes: vAntes, p: p, virada: true };
 }

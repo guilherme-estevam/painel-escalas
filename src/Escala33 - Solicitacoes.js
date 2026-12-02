@@ -117,10 +117,25 @@ function solCalcular_(tipo, D, ctx) {
   if (tipo === 'TROCA_CASADA') {
     var A = D.a, B = D.b; if (!A || !B) erros.push('Escolha as duas pessoas da troca.'); else if (A === B) erros.push('Escolha duas pessoas diferentes.');
     var modo = D.modo || (D.dA && D.dA === D.dB ? 'HORARIO' : 'DIAS');
-    var xa = A && esc(A), xb = B && esc(B), dA = diaDe(D.dA, modo === 'HORARIO' ? 'o dia da troca de horário' : 'o dia em que ' + curto(A) + ' folga'), dB = modo === 'HORARIO' ? dA : diaDe(D.dB, 'o dia em que ' + curto(A) + ' trabalha no lugar de ' + curto(B));
+    var xa = A && esc(A), xb = B && esc(B), dA = diaDe(D.dA, modo !== 'DIAS' ? (modo === 'ATUACAO' ? 'o dia da troca de atuação' : 'o dia da troca de horário') : 'o dia em que ' + curto(A) + ' folga'), dB = modo !== 'DIAS' ? dA : diaDe(D.dB, 'o dia em que ' + curto(A) + ' trabalha no lugar de ' + curto(B));
     if (xa && xb && dA && dB && !erros.length) {
       var ta = xa.atu.d || {}, tb = xb.atu.d || {};
-      if (modo === 'HORARIO' && !D.semFim) {
+      if (modo === 'ATUACAO') { /* 01/12/2026: troca só a atuação; cada pessoa mantém o próprio horário (só nos dias em que as duas têm o mesmo horário) */
+          var blC = function (x, atu) { return (x && x[3] && x[3].length) ? JSON.parse(JSON.stringify(x[3])) : (typeof blocosPadrao_ === 'function' ? blocosPadrao_(x, (atu && atu.m) || [0, 0, 0]) : []); };
+          var ateC = D.semFim ? nd : dA, feitosC = [], difC = [], iguaisC = 0, mesmaAtuDifHor = 0;
+          for (var dC = dA; dC <= ateC; dC++) {
+            if (xa.dias.charAt(dC - 1) !== 'T' || xb.dias.charAt(dC - 1) !== 'T' || afastado(A, dC) || afastado(B, dC)) continue;
+            var aC = ta[dC], bC = tb[dC]; if (!aC || !bC) continue;
+            var tpA = JSON.stringify(blC(aC, xa.atu).map(function (b) { return b[0] + (b[3] || ''); }).filter(function (t, i, l) { return l.indexOf(t) === i; }).sort()), tpB = JSON.stringify(blC(bC, xb.atu).map(function (b) { return b[0] + (b[3] || ''); }).filter(function (t, i, l) { return l.indexOf(t) === i; }).sort());
+            if (aC[0] !== bC[0] || aC[2] !== bC[2]) { difC.push(dC); if (tpA === tpB) mesmaAtuDifHor++; continue; }
+            if (tpA === tpB) { iguaisC++; continue; }
+            var naC = copia(aC), nbC = copia(bC); naC[3] = blC(bC, xb.atu); nbC[3] = blC(aC, xa.atu);
+            if (JSON.stringify(naC[3]) === JSON.stringify(nbC[3])) continue;
+            marca(A, dC, 'T', naC); marca(B, dC, 'T', nbC); feitosC.push(dC);
+          }
+          if (!feitosC.length) erros.push(mesmaAtuDifHor ? curto(A) + ' e ' + curto(B) + ' têm a mesma atuação e horários diferentes: para trocar o horário entre elas, use a opção Trocar o Horário.' : (iguaisC && !difC.length) ? (D.semFim ? 'A partir de ' + solDiaBr_(mes, dA) : 'Em ' + solDiaBr_(mes, dA)) + ', ' + curto(A) + ' e ' + curto(B) + ' têm o mesmo horário e a mesma atuação: não há o que trocar.' : D.semFim ? 'A partir de ' + solDiaBr_(mes, dA) + ', não há dia em que ' + curto(A) + ' e ' + curto(B) + ' trabalhem no mesmo horário com atuações diferentes.' : 'Para trocar só a atuação em ' + solDiaBr_(mes, dA) + ', as duas pessoas precisam trabalhar nesse dia, no mesmo horário e com atuações diferentes.');
+          else { if (D.semFim && xa.atu.g !== xb.atu.g) { s(A).g = xb.atu.g; s(B).g = xa.atu.g; } resumo = curto(A) + ' ↔ ' + curto(B) + ' · trocam a atuação ' + (D.semFim ? 'a partir de ' + solDiaBr_(mes, dA) + ' (' + feitosC.length + ' dia' + (feitosC.length === 1 ? '' : 's') + ')' : 'em ' + solDiaBr_(mes, dA)) + (difC.length ? ' · dias com horários diferentes ficam como estão' : ''); }
+        } else if (modo === 'HORARIO' && !D.semFim) {
         if (xa.dias.charAt(dA - 1) !== 'T' || xb.dias.charAt(dA - 1) !== 'T') erros.push('Para trocar o horário em ' + solDiaBr_(mes, dA) + ', as duas pessoas precisam trabalhar nesse dia.');
         else { marca(A, dA, 'T', copia(tb[dA])); marca(B, dA, 'T', copia(ta[dA])); resumo = curto(A) + ' ↔ ' + curto(B) + ' · trocam o horário em ' + solDiaBr_(mes, dA); }
       } else if (modo === 'HORARIO') {
@@ -153,22 +168,50 @@ function solCalcular_(tipo, D, ctx) {
       if (x.dias.charAt(dt - 1) !== 'T') erros.push(curto(P) + ' não trabalha em ' + solDiaBr_(mes, dt) + '.');
       if (x.dias.charAt(df - 1) !== 'F') erros.push(curto(P) + ' já trabalha em ' + solDiaBr_(mes, df) + '.');
       if (solSemana_(mes, dt) !== solSemana_(mes, df)) erros.push('A troca de folga precisa ser dentro da mesma semana (domingo a sábado).');
-      if (!erros.length) { marca(P, dt, 'F'); marca(P, df, 'T', copia((x.atu.d || {})[dt])); resumo = curto(P) + ' · folga em ' + solDiaBr_(mes, dt) + ' e trabalho em ' + solDiaBr_(mes, df); }
+      if (!erros.length) { marca(P, dt, 'F'); marca(P, df, 'T', copia((x.atu.d || {})[dt])); var pzF = (x.atu.pz || {})[String(dt)]; if (pzF && pzF.length) { var sqF = s(P); sqF.pz = sqF.pz || {}; sqF.pz[String(df)] = pzF.slice(); sqF.pz[String(dt)] = []; } /* 02/12/2026: as pausas vão junto com o dia */ resumo = curto(P) + ' · folga em ' + solDiaBr_(mes, dt) + ' e trabalho em ' + solDiaBr_(mes, df); }
     }
   } else if (tipo === 'HORARIO' || tipo === 'ALMOCO' || tipo === 'JANELA_0800' || tipo === 'ATUACAO') {
     var Q = D.a, y = Q && esc(Q); if (!Q) erros.push('Escolha a pessoa.');
     if (y) {
       var g = y.atu.g, m = y.atu.m || [0, 0, 0];
-      if (tipo === 'ATUACAO') { if (!SOL_ATU[D.g]) erros.push('Escolha a nova atuação.'); else if (D.g === g) erros.push(curto(Q) + ' já está em ' + D.g + '.'); else { g = D.g; m = SOL_ATU[D.g]; } }
+      if (tipo === 'ATUACAO') { var pAtu = SOL_PRESET_[({ 'Híbrido': '0800_CHAT', 'Assíncrono': 'ASS' })[D.g] || D.g]; if (!pAtu) erros.push('Escolha a nova atuação.'); else if (pAtu.k === 'PERS' && !(Array.isArray(D.mapa) && D.mapa.length && Array.isArray(D.modelo) && D.modelo[0] && D.modelo[2])) erros.push('Monte os trechos do dia.'); else D.preset = pAtu.k; } /* 02/12/2026: atalhos de atuação pelos blocos reais */
       if (tipo === 'JANELA_0800' && !(m[0] > 0)) erros.push(curto(Q) + ' não tem 0800 na atuação.');
-      if (tipo === 'HORARIO' && !/^(08|09|10|11):00$/.test(String(D.entrada || ''))) erros.push('Escolha a nova entrada: 08:00, 09:00, 10:00 ou 11:00.');
+      if (tipo === 'HORARIO' && !(/^\d\d:\d\d$/.test(String(D.entrada || '')) && String(D.entrada) >= '06:00' && String(D.entrada) <= '15:00')) erros.push('Escolha a nova entrada (entre 06:00 e 15:00).'); /* 01/12/2026: horários quebrados liberados */
       if (tipo === 'ALMOCO' && !/^\d{2}:\d{2}$/.test(String(D.almoco || ''))) erros.push('Escolha o novo horário de almoço.');
       if (tipo === 'JANELA_0800' && !/^\d{2}:\d{2}$/.test(String(D.janela || ''))) erros.push('Escolha o novo horário do 0800.');
       if (g === 'Gestão') erros.push(curto(Q) + ' é da gestão e não tem atuação na escala.');
       var dias = erros.length ? [] : periodo(Q, y), td = y.atu.d || {};
-      dias.forEach(function (d) {
-        var o = td[d] || [], ent = o[0], alm = o[1], sai = o[2], j0 = sol0800_(o), j;
-        if (tipo === 'HORARIO') { var dl = solMi_(D.entrada) - solMi_(o[0]); ent = D.entrada; sai = solHm_(solMi_(ent) + 540); alm = D.almocoPH || (o[1] ? solHm_(solMi_(o[1]) + dl) : solHm_(solMi_(ent) + 240)); j = D.janelaPH || (j0 ? solHm_(solMi_(j0) + dl) : ''); }
+      dias.forEach(function (d) { var o = td[d] || [], ent = o[0], alm = o[1], sai = o[2], j0 = sol0800_(o), j;
+          /* 02/12/2026 — Horário e Almoço pelos blocos reais do dia (qualquer distribuição de 0800, chat, assíncrono e Reclame Aqui); as pausas acompanham */
+          if (tipo === 'JANELA_0800' && o[0] && o[2]) { /* 02/12/2026: move o 0800 inteiro para o novo início (duração real), as outras atuações ocupam o resto na mesma ordem */
+            if (solSoOnb_(o)) return;
+            var pzJ = ((y.atu && y.atu.pz) || {})[String(d)] || [], rJ = solMover0800_(o, y.atu && y.atu.m, D.janela, pzJ);
+            if (rJ && rJ.sem0800) return; /* dias sem 0800 ficam como estão */ if (!rJ || rJ.erro) { var mJ = rJ ? rJ.erro.replace('{p}', curto(Q)) : 'não foi possível mover o 0800 de ' + curto(Q) + '.'; if (!erros.some(function (e) { return e.indexOf(mJ) >= 0; })) erros.push('Em ' + solDiaBr_(mes, d) + ', ' + mJ); return; }
+            marca(Q, d, 'T', rJ.dia); if (pzJ.length) { var sqJ = s(Q); sqJ.pz = sqJ.pz || {}; sqJ.pz[String(d)] = rJ.pz; }
+            return;
+          }
+          if (tipo === 'ATUACAO' && D.preset && o[0] && o[2]) { /* 02/12/2026: muda só a atuação de cada trecho, mantendo os horários; pausas conforme o 0800 */
+            if (solSoOnb_(o)) return;
+            if (D.preset === 'PERS' && (o[0] !== D.modelo[0] || String(o[1] || '') !== String(D.modelo[1] || '') || o[2] !== D.modelo[2])) return; /* dias com outro horário ficam como estão */
+            var pzA = ((y.atu && y.atu.pz) || {})[String(d)] || [], rA = solAtuPreset_(o, y.atu && y.atu.m, D.preset, pzA, D.mapa);
+            if (!rA) { erros.push('Em ' + solDiaBr_(mes, d) + ' não foi possível montar a nova atuação de ' + curto(Q) + '.'); return; }
+            if (JSON.stringify(rA.dia[3]) === JSON.stringify(solSeqBlocos_(o, y.atu && y.atu.m)) && JSON.stringify(rA.pz) === JSON.stringify(pzA)) return;
+            marca(Q, d, 'T', rA.dia); var sqA = s(Q); sqA.pz = sqA.pz || {}; sqA.pz[String(d)] = rA.pz;
+            return;
+          }
+          if ((tipo === 'HORARIO' || tipo === 'ALMOCO') && o[0] && o[2]) {
+            if (solSoOnb_(o)) return; /* dias de Onboarding ficam como estão */
+            var nEntB = tipo === 'HORARIO' ? D.entrada : o[0], dlB = solMi_(nEntB) - solMi_(o[0]);
+            var nAlmB = tipo === 'ALMOCO' ? D.almoco : (D.almocoPH || (o[1] ? solHm_(solMi_(o[1]) + dlB) : ''));
+            var pzB = ((y.atu && y.atu.pz) || {})[String(d)] || [];
+            var rfB = solRefazerDia_(o, y.atu && y.atu.m, nEntB, nAlmB, pzB);
+            if (!rfB) { erros.push('Em ' + solDiaBr_(mes, d) + ' não foi possível refazer o dia de ' + curto(Q) + ' com esse horário.'); return; }
+            if (nAlmB && (solMi_(nAlmB) < solMi_(rfB.dia[0]) + 60 || solMi_(nAlmB) + 60 > solMi_(rfB.dia[2]) - 60)) { erros.push('Em ' + solDiaBr_(mes, d) + ' o almoço das ' + nAlmB + ' ficaria fora do turno de ' + curto(Q) + ' (' + rfB.dia[0] + ' às ' + rfB.dia[2] + '): é preciso ao menos 1h de trabalho antes e depois.'); return; }
+            marca(Q, d, 'T', rfB.dia);
+            if (pzB.length) { var sqB = s(Q); sqB.pz = sqB.pz || {}; sqB.pz[String(d)] = rfB.pz; }
+            return;
+          }
+        if (tipo === 'HORARIO') { var dl = solMi_(D.entrada) - solMi_(o[0]); ent = D.entrada; sai = solHm_(solMi_(ent) + ((o && o[0] && o[2]) ? (solMi_(o[2]) - solMi_(o[0])) : 540)); /* 01/12/2026: mantém a jornada do dia */ alm = D.almocoPH || (o[1] ? solHm_(solMi_(o[1]) + dl) : solHm_(solMi_(ent) + 240)); j = D.janelaPH || (j0 ? solHm_(solMi_(j0) + dl) : ''); }
         else if (tipo === 'ALMOCO') { alm = D.almoco; j = j0; }
         else if (tipo === 'JANELA_0800') j = D.janela;
         else j = D.janelaPH || j0 || (m[0] > 0 ? solJanelaAuto_(g, m, ent, alm, sai) : '');
@@ -181,9 +224,9 @@ function solCalcular_(tipo, D, ctx) {
       });
       if (!erros.length && dias.length) {
         var fimMes = D.semFim || !D.ate || +String(D.ate).slice(8) === nd;
-        if (tipo === 'ATUACAO' && fimMes) { s(Q).g = g; s(Q).m = m; }
+        if (tipo === 'ATUACAO' && fimMes && D.preset) { var ddA = Object.keys(s(Q).d).filter(function (k) { return s(Q).d[k]; })[0]; var blA = ddA ? s(Q).d[ddA][3] || [] : []; s(Q).g = blA.length ? (blA.some(function (b) { return b[0] === '0800' || b[0] === 'chat'; }) ? 'Híbrido' : 'Assíncrono') : SOL_PRESET_[D.preset].g; s(Q).m = ddA ? solMinTipos_(s(Q).d[ddA][3]) : m; }
         var per = D.semFim ? 'a partir de ' + solDiaBr_(mes, dias[0]) + ', sem data fim' : solDiaBr_(mes, dias[0]) + (dias.length > 1 ? ' a ' + solDiaBr_(mes, dias[dias.length - 1]) : '');
-        resumo = curto(Q) + ' · ' + (tipo === 'HORARIO' ? 'entrada às ' + D.entrada + ' (' + D.entrada + ' às ' + solHm_(solMi_(D.entrada) + 540) + ')' : tipo === 'ALMOCO' ? 'almoço ' + D.almoco + ' às ' + solHm_(solMi_(D.almoco) + 60) : tipo === 'JANELA_0800' ? '0800 a partir das ' + D.janela : D.g) + ' · ' + per + (D.semFim ? '' : ' (' + dias.length + ' dia' + (dias.length > 1 ? 's' : '') + ')');
+        resumo = curto(Q) + ' · ' + (tipo === 'HORARIO' ? 'entrada às ' + D.entrada + ' (' + D.entrada + ' às ' + ((set[Q] && set[Q].d && set[Q].d[dias.filter(function (dd) { return set[Q].d[dd]; })[0]] || [])[2] || solHm_(solMi_(D.entrada) + ((+D.jornadaMin > 120 && +D.jornadaMin < 840) ? +D.jornadaMin : 540))) + ')' + (dias.some(function (dd) { return solSoOnb_(td[dd]); }) ? ' · dias de Onboarding ficam como estão' : '') : tipo === 'ALMOCO' ? 'almoço ' + D.almoco + ' às ' + solHm_(solMi_(D.almoco) + 60) + (dias.some(function (dd) { return solSoOnb_(td[dd]); }) ? ' · dias de Onboarding ficam como estão' : '') : tipo === 'JANELA_0800' ? '0800 a partir das ' + D.janela : (D.preset && SOL_PRESET_[D.preset] ? SOL_PRESET_[D.preset].nome + (D.preset === 'PERS' ? ' (' + D.mapa.map(function (t) { return ({ '0800': '0800', chat: 'Chat', ass: 'Assíncrono', 'ass|ra': 'Reclame Aqui' })[t[0]] + ' ' + t[1] + '–' + t[2]; }).join(', ') + ')' + (dias.filter(function (dd) { var x = td[dd]; return x && x[0] && (x[0] !== D.modelo[0] || String(x[1] || '') !== String(D.modelo[1] || '') || x[2] !== D.modelo[2]); }).length ? ' · dias com outro horário ficam como estão' : '') : '') : D.g)) + ' · ' + per + (D.semFim ? '' : ' (' + dias.length + ' dia' + (dias.length > 1 ? 's' : '') + ')');
       }
     }
   } else if (tipo === 'INCLUSAO') {
@@ -200,6 +243,8 @@ function solCalcular_(tipo, D, ctx) {
       if (!erros.length) resumo = curto(N) + ' entra em ' + solDiaBr_(mes, de2) + ' · ' + g2 + ', ' + D.entrada + ' às ' + D.saida + ' · dias como os de ' + curto(base);
     }
   } else erros.push('Tipo de solicitação desconhecido.');
+  /* 02/12/2026 — pausas coerentes com o 0800 de cada dia alterado (sem 0800: sem pausas; 0800 de 6h ou mais: 2 pausas) */
+  if (!erros.length) Object.keys(set).forEach(function (e) { var t = set[e], xo = ctx.esc[e]; if (!t || !t.d || t.nova) return; var pzO = (xo && xo.atu && xo.atu.pz) || {}; Object.keys(t.d).forEach(function (d) { var dia = t.d[d], atual = (t.pz && t.pz[d] !== undefined) ? t.pz[d] : (pzO[d] || []), novo = dia ? solPausasDia_(dia, atual) : []; if (novo === null) return; if (JSON.stringify(novo) !== JSON.stringify(pzO[d] || []) || (t.pz && t.pz[d] !== undefined)) { t.pz = t.pz || {}; t.pz[d] = novo; } }); });
   /* regras da escala para quem tem dia de trabalho ou folga mudando */
   if (!erros.length) Object.keys(set).forEach(function (e) { var x = ctx.esc[e], t = set[e]; if (!x || t.nova) return; var dep = x.dias.split(''), mud = false; Object.keys(t.dias).forEach(function (d) { if (dep[d - 1] !== t.dias[d]) { dep[d - 1] = t.dias[d]; mud = true; } }); if (mud) solRegras_(mes, nd, nome(e), x.dias, dep.join(''), erros); });
   /* prévia: antes × depois de cada dia que muda */
@@ -222,8 +267,7 @@ function solAplicarVersao_(dias, atu, t) {
   Object.keys(t.dias).forEach(function (d) { a[d - 1] = t.dias[d]; });
   atu = JSON.parse(JSON.stringify(atu || {})); atu.d = atu.d || {};
   Object.keys(t.d).forEach(function (d) { if (t.d[d]) atu.d[d] = t.d[d]; else delete atu.d[d]; });
-  if (t.g) { atu.g = t.g; atu.m = t.m; }
-  return { dias: a.join(''), atu: atu };
+  if (t.g) { atu.g = t.g; atu.m = t.m; } if (t.pz) { atu.pz = atu.pz || {}; Object.keys(t.pz).forEach(function (d) { if (t.pz[d] && t.pz[d].length) atu.pz[d] = t.pz[d]; else delete atu.pz[d]; }); if (!Object.keys(atu.pz).length) delete atu.pz; } /* 02/12/2026: pausas acompanham a mudança */ return { dias: a.join(''), atu: atu };
 }
 
 /* ---------------- servidor (Apps Script) ---------------- */
@@ -260,6 +304,8 @@ function solCtx_(mes) {
 function solMesDe_(tipo, D) { const d = D.dA || D.dTrab || D.de || ''; return String(d).slice(0, 7); }
 /** Calcula no mês da solicitação e, com "Sem Data Fim", também nos meses seguintes que já têm escala publicada. */
 function solCalcularTudo_(tipo, D, naDecisao) {
+  /* 02/12/2026: trocas na mesma semana atravessando o mês (ex.: 30/12 e 02/01) */
+  if (D && ((tipo === 'TROCA_FOLGA' && D.dTrab && D.dFolga && String(D.dTrab).slice(0, 7) !== String(D.dFolga).slice(0, 7)) || (tipo === 'TROCA_CASADA' && (D.modo || 'DIAS') === 'DIAS' && D.dA && D.dB && String(D.dA).slice(0, 7) !== String(D.dB).slice(0, 7)))) return solCalcularVirada_(tipo, D, naDecisao);
   const mes = solMesDe_(tipo, D || {}); if (!/^\d{4}-\d{2}$/.test(mes)) return { erros: ['Escolha os dias da solicitação.'], porMes: {}, previa: [], resumo: '' };
   const c0 = solCtx_(mes); if (naDecisao) c0.hoje = '';
   const r0 = solCalcular_(tipo, D, c0), out = { erros: r0.erros, porMes: {}, previa: r0.previa, resumo: r0.resumo, mes: mes };
@@ -505,4 +551,159 @@ function apiSolicitacaoDecidir(token, id, aprovar, obs, ajustes) {
     solEmail_(l.criada_por, 'Sua solicitação foi aprovada', escHtml_(nomeEu) + ' aprovou a solicitação <b>' + escHtml_(SOL_TIPOS[l.tipo]) + '</b> — ' + escHtml_(r.resumo) + '. A escala já foi atualizada.');
     return { sol: solObj_(l), ok: true, status: 'APROVADA', previa: r.previa };
   } finally { lock.releaseLock(); }
+}
+
+
+/* 02/12/2026 — Motor de blocos das Solicitações.
+ * Refaz um dia com nova entrada e/ou novo almoço mantendo a mesma jornada e a mesma sequência de atuações minuto a minuto
+ * (0800, chat, assíncrono, Reclame Aqui...), sem assumir janela de 3h20. As pausas acompanham a posição delas na sequência;
+ * se uma pausa cair no almoço, passa para logo depois dele. Devolve { dia: [ent, alm, sai, blocos(, rótulo)], pz: [...] } ou null. */
+function solSeqDia_(x, m) {
+  var bl = (x && x[3] && x[3].length) ? x[3] : (typeof blocosPadrao_ === 'function' ? blocosPadrao_(x, m || [0, 0, 0]) : []);
+  var ent = solMi_(x[0]), sai = solMi_(x[2]), a = x[1] ? solMi_(x[1]) : null, seq = [], mins = [];
+  for (var t = ent; t < sai; t++) {
+    if (a != null && t >= a && t < a + 60) continue;
+    var k = '';
+    for (var i = 0; i < bl.length; i++) { var b = bl[i]; if (b && t >= solMi_(b[1]) && t < solMi_(b[2])) { k = b[0] + (b[3] ? '|' + b[3] : ''); break; } }
+    seq.push(k || 'ges'); mins.push(t);
+  }
+  return { seq: seq, mins: mins };
+}
+function solRefazerDia_(x, m, nEnt, nAlm, pz) {
+  if (!x || !x[0] || !x[2] || !nEnt) return null;
+  var old = solSeqDia_(x, m), ent = solMi_(nEnt), sai = ent + (solMi_(x[2]) - solMi_(x[0])), a = nAlm ? solMi_(nAlm) : null, mins = [];
+  for (var t = ent; t < sai; t++) { if (a != null && t >= a && t < a + 60) continue; mins.push(t); }
+  if (mins.length !== old.seq.length) return null;
+  var bl = [], cur = null;
+  for (var i = 0; i < mins.length; i++) { var k = old.seq[i], tt = mins[i]; if (cur && cur.k === k && cur.f === tt) cur.f = tt + 1; else { if (cur) bl.push(cur); cur = { k: k, i: tt, f: tt + 1 }; } }
+  if (cur) bl.push(cur);
+  var blocos = bl.map(function (c) { var p = c.k.split('|'), b = [p[0], solHm_(c.i), solHm_(c.f)]; if (p[1]) b.push(p[1]); return b; });
+  var npz = (pz || []).map(function (h) { var idx = old.mins.indexOf(solMi_(h)); if (idx < 0) return h; var np = mins[idx]; if (a != null && np < a + 60 && np + 10 > a) np = a + 60; return solHm_(np); });
+  var dia = [solHm_(ent), a != null ? solHm_(a) : '', solHm_(sai), blocos]; if (x[4]) dia[4] = x[4];
+  return { dia: dia, pz: npz };
+}
+
+/* 02/12/2026: dia só de Onboarding (blocos de gestão com rótulo onb) */
+function solSoOnb_(x) { var b = (x && x[3]) || []; return b.length > 0 && b.every(function (k) { return k && k[0] === 'ges' && k[3] === 'onb'; }); }
+
+
+/* 02/12/2026 — Mudança de Atuação por atalhos, mantendo os horários dos blocos da pessoa */
+var SOL_PRESET_ = {
+  'CHAT': { k: 'CHAT', nome: 'Só Chat', g: 'Híbrido' }, '0800': { k: '0800', nome: 'Só 0800', g: 'Híbrido' },
+  '0800_CHAT': { k: '0800_CHAT', nome: '0800 e Chat', g: 'Híbrido' }, '0800_ASS': { k: '0800_ASS', nome: '0800 e Assíncrono', g: 'Híbrido' },
+  'ASS': { k: 'ASS', nome: 'Assíncrono', g: 'Assíncrono' }, 'RA': { k: 'RA', nome: 'Reclame Aqui', g: 'Assíncrono' }, 'PERS': { k: 'PERS', nome: 'Trechos Personalizados', g: 'Híbrido' }
+};
+function solBlocosDeSeq_(seq, mins) {
+  var bl = [], cur = null;
+  for (var i = 0; i < mins.length; i++) { var k = seq[i], t = mins[i]; if (cur && cur.k === k && cur.f === t) cur.f = t + 1; else { if (cur) bl.push(cur); cur = { k: k, i: t, f: t + 1 }; } }
+  if (cur) bl.push(cur);
+  return bl.map(function (c) { var p = c.k.split('|'), b = [p[0], solHm_(c.i), solHm_(c.f)]; if (p[1]) b.push(p[1]); return b; });
+}
+function solSeqBlocos_(x, m) { var s = solSeqDia_(x, m); return solBlocosDeSeq_(s.seq, s.mins); }
+function solMinTipos_(bl) { var r = [0, 0, 0]; (bl || []).forEach(function (b) { var d = solMi_(b[2]) - solMi_(b[1]); if (b[0] === '0800') r[0] += d; else if (b[0] === 'chat') r[1] += d; else if (b[0] === 'ass') r[2] += d; }); return r; }
+function solAtuPreset_(x, m, preset, pz, mapa) {
+  if (!x || !x[0] || !x[2] || !SOL_PRESET_[preset]) return null;
+  var sq = solSeqDia_(x, m), seq = sq.seq.slice(), mins = sq.mins, n = seq.length, a = x[1] ? solMi_(x[1]) : null;
+  var tem0800 = seq.some(function (k) { return k === '0800'; });
+  for (var i = 0; i < n; i++) {
+    var k = seq[i]; if (k.indexOf('ges') === 0) continue;
+    if (preset === 'PERS') { var tP = null; for (var q = 0; q < (mapa || []).length; q++) { var sg = mapa[q]; if (mins[i] >= solMi_(sg[1]) && mins[i] < solMi_(sg[2])) { tP = sg[0]; break; } } if (!tP || ['0800', 'chat', 'ass', 'ass|ra'].indexOf(tP) < 0) return null; seq[i] = tP; }
+    else if (preset === 'CHAT') seq[i] = 'chat';
+    else if (preset === '0800') seq[i] = '0800';
+    else if (preset === 'ASS') seq[i] = 'ass';
+    else if (preset === 'RA') seq[i] = 'ass|ra';
+    else {
+      var outro = preset === '0800_CHAT' ? 'chat' : 'ass';
+      if (tem0800) seq[i] = k === '0800' ? '0800' : outro;
+      else if (preset === '0800_ASS' && n === 432) seq[i] = i < n - 72 ? '0800' : 'ass';
+      else seq[i] = (a == null ? i < n / 2 : mins[i] < a) ? '0800' : outro;
+    }
+  }
+  var blocos = solBlocosDeSeq_(seq, mins), min0800 = seq.filter(function (k) { return k === '0800'; }).length, npz;
+  var meio = function (b) { var s0 = solMi_(b[1]), s1 = solMi_(b[2]), p = Math.round(((s0 + s1) / 2) / 20) * 20; p = Math.max(s0, Math.min(p, s1 - 10)); return solHm_(p); };
+  if (!min0800) npz = [];
+  else if (min0800 >= 360) {
+    var ok = (pz || []).filter(function (h) { var t = solMi_(h); return blocos.some(function (b) { return b[0] === '0800' && t >= solMi_(b[1]) && t + 10 <= solMi_(b[2]); }); });
+    if (ok.length >= 2) npz = ok.slice(0, 2);
+    else { var segs = blocos.filter(function (b) { return b[0] === '0800'; }); if (segs.length >= 2) npz = [meio(segs[0]), meio(segs[segs.length - 1])]; else { var s0 = solMi_(segs[0][1]), s1 = solMi_(segs[0][2]); npz = [solHm_(Math.round((s0 + (s1 - s0) / 3) / 20) * 20), solHm_(Math.round((s0 + 2 * (s1 - s0) / 3) / 20) * 20)]; } }
+  } else npz = (pz || []).slice();
+  var dia = [x[0], x[1] || '', x[2], blocos]; if (x[4]) dia[4] = x[4];
+  return { dia: dia, pz: npz };
+}
+
+/* 02/12/2026 — Janela do 0800 pelo motor de blocos: o 0800 (contínuo nos minutos de trabalho) começa no novo horário com a mesma duração */
+function solMover0800_(x, m, novo, pz) {
+  var sq = solSeqDia_(x, m), seq = sq.seq, mins = sq.mins, n = seq.length, pos = [];
+  seq.forEach(function (k, i) { if (k === '0800') pos.push(i); });
+  if (!pos.length) return { sem0800: true };
+  if (pos[pos.length - 1] - pos[0] + 1 !== pos.length) return { erro: 'o 0800 de {p} está dividido com outras atuações no meio: use a Mudança de Atuação → Personalizar Trechos.' };
+  var idx = mins.indexOf(solMi_(novo)), n8 = pos.length;
+  if (idx < 0) return { erro: 'o horário ' + novo + ' fica fora do turno de {p} ou no almoço.' };
+  if (idx + n8 > n) return { erro: 'o 0800 de {p} (' + Math.floor(n8 / 60) + 'h' + ('0' + (n8 % 60)).slice(-2) + ') não cabe a partir das ' + novo + '.' };
+  var outros = seq.filter(function (k) { return k !== '0800'; }), nova = [], q = 0;
+  for (var i = 0; i < n; i++) nova.push(i >= idx && i < idx + n8 ? '0800' : outros[q++]);
+  var a = x[1] ? solMi_(x[1]) : null;
+  var npz = (pz || []).map(function (h) { var oi = mins.indexOf(solMi_(h)); if (oi < 0) return h; var off = oi - pos[0]; if (off < 0 || off >= n8) return h; var np = mins[idx + off]; if (a != null && np < a + 60 && np + 10 > a) np = a + 60; return solHm_(np); });
+  var dia = [x[0], x[1] || '', x[2], solBlocosDeSeq_(nova, mins)]; if (x[4]) dia[4] = x[4];
+  return { dia: dia, pz: npz };
+}
+
+/* 02/12/2026 — pausas de um dia conforme o 0800 dele; devolve null quando o dia não tem blocos (mantém como está) */
+function solPausasDia_(dia, pz) {
+  if (!dia || !dia[3] || !dia[3].length) return null;
+  var bl = dia[3], seg = bl.filter(function (b) { return b[0] === '0800'; }), min = seg.reduce(function (s, b) { return s + solMi_(b[2]) - solMi_(b[1]); }, 0);
+  if (!min) return [];
+  var dentro = (pz || []).filter(function (h) { var t = solMi_(h); return seg.some(function (b) { return t >= solMi_(b[1]) && t + 10 <= solMi_(b[2]); }); });
+  if (min < 360) return dentro;
+  if (dentro.length >= 2) return dentro.slice(0, 2);
+  var meio = function (b) { var s0 = solMi_(b[1]), s1 = solMi_(b[2]), p = Math.round(((s0 + s1) / 2) / 20) * 20; return solHm_(Math.max(s0, Math.min(p, s1 - 10))); };
+  if (seg.length >= 2) return [meio(seg[0]), meio(seg[seg.length - 1])];
+  var a0 = solMi_(seg[0][1]), a1 = solMi_(seg[0][2]); return [solHm_(Math.round((a0 + (a1 - a0) / 3) / 20) * 20), solHm_(Math.round((a0 + 2 * (a1 - a0) / 3) / 20) * 20)];
+}
+
+/* 02/12/2026 — Troca de Folga e Troca Casada (trocar dias) com os dois dias em meses diferentes da mesma semana */
+function solCalcularVirada_(tipo, D, naDecisao) {
+  var erros = [], porMes = {}, prev = {}, resumo = '', mv = [], ctxs = {};
+  var semana = function (iso) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - d.getDay()); return Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM-dd'); };
+  var hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
+  var ctx = function (m) { if (!ctxs[m]) { ctxs[m] = solCtx_(m); if (naDecisao) ctxs[m].hoje = ''; } return ctxs[m]; };
+  var nome = function (e) { try { return solNome_(e); } catch (x) { return e; } };
+  var curto = function (e) { var n = String(nome(e)).split(' '); return n[0] + (n.length > 1 ? ' ' + n[n.length - 1] : ''); };
+  var br = function (iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7); };
+  var dia = function (e, iso) { var x = ctx(iso.slice(0, 7)).esc[e], d = +iso.slice(8); return x ? { st: x.dias.charAt(d - 1), x: (x.atu.d || {})[d], pz: ((x.atu.pz || {})[String(d)]) || [] } : null; };
+  var A = D.a, B = D.b, dA = String(tipo === 'TROCA_FOLGA' ? D.dTrab : D.dA || ''), dB = String(tipo === 'TROCA_FOLGA' ? D.dFolga : D.dB || '');
+  if (!A || (tipo === 'TROCA_CASADA' && !B)) erros.push(tipo === 'TROCA_FOLGA' ? 'Escolha a pessoa.' : 'Escolha as duas pessoas.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dA) || !/^\d{4}-\d{2}-\d{2}$/.test(dB)) erros.push('Escolha os dois dias.');
+  if (!erros.length && semana(dA) !== semana(dB)) erros.push('A troca precisa ser dentro da mesma semana (domingo a sábado).');
+  if (!erros.length && !naDecisao && (dA < hoje || dB < hoje)) erros.push('Os dias da troca precisam ser de hoje em diante.');
+  if (!erros.length) {
+    var a1 = dia(A, dA), a2 = dia(A, dB);
+    if (!a1 || !a2) erros.push(curto(A) + ' não tem escala publicada em ' + br(!a1 ? dA : dB) + '.');
+    else if (tipo === 'TROCA_FOLGA') {
+      if (a1.st !== 'T') erros.push(curto(A) + ' não trabalha em ' + br(dA) + '.');
+      if (a2.st !== 'F') erros.push(curto(A) + ' já trabalha em ' + br(dB) + '.');
+      if (!erros.length) { mv.push([A, dA, 'F', null, []], [A, dB, 'T', JSON.parse(JSON.stringify(a1.x || null)), a1.pz.slice()]); resumo = curto(A) + ' · folga em ' + br(dA) + ' e trabalho em ' + br(dB); }
+    } else {
+      var b1 = dia(B, dA), b2 = dia(B, dB);
+      if (!b1 || !b2) erros.push(curto(B) + ' não tem escala publicada em ' + br(!b1 ? dA : dB) + '.');
+      else {
+        if (a1.st !== 'T') erros.push(curto(A) + ' não trabalha em ' + br(dA) + '.');
+        if (b1.st !== 'F') erros.push(curto(B) + ' já trabalha em ' + br(dA) + '.');
+        if (a2.st !== 'F') erros.push(curto(A) + ' já trabalha em ' + br(dB) + '.');
+        if (b2.st !== 'T') erros.push(curto(B) + ' não trabalha em ' + br(dB) + '.');
+        if (!erros.length) { mv.push([A, dA, 'F', null, []], [B, dA, 'T', JSON.parse(JSON.stringify(a1.x || null)), a1.pz.slice()], [A, dB, 'T', JSON.parse(JSON.stringify(b2.x || null)), b2.pz.slice()], [B, dB, 'F', null, []]); resumo = curto(A) + ' folga em ' + br(dA) + ' e trabalha em ' + br(dB) + '; ' + curto(B) + ' faz o contrário'; }
+      }
+    }
+  }
+  if (!erros.length) {
+    mv.forEach(function (q) {
+      var e = q[0], iso = q[1], m = iso.slice(0, 7), d = +iso.slice(8), t = ((porMes[m] = porMes[m] || {})[e] = porMes[m][e] || { dias: {}, d: {} }), old = dia(e, iso);
+      t.dias[d] = q[2]; t.d[d] = q[2] === 'T' ? q[3] : null; t.pz = t.pz || {};
+      var pz = q[2] === 'T' ? (typeof solPausasDia_ === 'function' ? solPausasDia_(q[3], q[4]) : q[4]) : []; t.pz[String(d)] = pz === null ? q[4] : pz;
+      (prev[e] = prev[e] || []).push({ d: d, data: br(iso), antes: solTextoDia_(old.st, old.x), depois: solTextoDia_(q[2], t.d[d]) });
+    });
+    Object.keys(porMes).forEach(function (m) { Object.keys(porMes[m]).forEach(function (e) { var x = ctx(m).esc[e], dep = x.dias.split(''); Object.keys(porMes[m][e].dias).forEach(function (d) { dep[d - 1] = porMes[m][e].dias[d]; }); solRegras_(m, x.dias.length, nome(e), x.dias, dep.join(''), erros); }); });
+  }
+  var previa = Object.keys(prev).map(function (e) { return { email: e, nome: nome(e), dias: prev[e], atuacao: '' }; });
+  return { erros: erros, porMes: erros.length ? {} : porMes, previa: erros.length ? [] : previa, resumo: resumo, mes: dA.slice(0, 7) };
 }

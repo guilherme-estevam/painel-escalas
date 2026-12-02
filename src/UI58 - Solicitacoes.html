@@ -134,6 +134,33 @@ html[data-tema="escuro"] .sol-erros{background:#3a1d1a;border-color:#6b2c26;colo
 @media (max-width:980px){ .sol-kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .sol-hero{grid-template-columns:minmax(0,1fr)} }
 @media (max-width:640px){ .sol-f{grid-template-columns:minmax(0,1fr)} .sol-card{grid-template-columns:40px minmax(0,1fr)} .sol-card .sx-seta{display:none} .sol-pv-l,.sol-pv-cab2{grid-template-columns:minmax(0,1fr)} .sol-pv-cab2{display:none} .sol-pv-l svg{display:none} .sol-pv-l .sx-an,.sol-pv-l .sx-de{grid-column:1} .modal-fundo.sol-pf{padding:10px 8px} .sol-fs input{min-width:0;flex:1} }
 @media (prefers-reduced-motion:reduce){ .sol-ev.agora .sol-ev-ic i{animation:none} }
+
+/* 02/12/2026 — Editor do dia (Personalizar Trechos) */
+.sol-op-pers{border-style:dashed}
+.sol-ed{margin-top:12px;display:grid;gap:12px;padding:14px;border:1px solid var(--c2,#E6DFEE);border-radius:14px;background:var(--c1,#F7F4FA);animation:solEdIn 240ms cubic-bezier(.23,1,.32,1)}
+@keyframes solEdIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.sol-ed-top b{display:block;font-size:13px}
+.sol-ed-top small{display:block;margin-top:2px;font-size:12px;color:var(--c4,#6B6478)}
+.sol-ed-g{display:grid;gap:6px}
+.sol-ed-g h4{margin:0;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--c4,#6B6478)}
+.sol-ed-g h4 small{font-weight:600;text-transform:none;letter-spacing:0}
+.sol-ed-l{display:grid;grid-template-columns:minmax(130px,170px) auto minmax(86px,110px) 1fr;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--sup,#fff);border:1px solid var(--c2,#E6DFEE)}
+.sol-ed-l select{height:34px;border-radius:8px;border:1px solid var(--c2,#E6DFEE);padding:0 8px;font:inherit;background:var(--sup,#fff);color:inherit}
+.sol-ed-h{font-size:12.5px;color:var(--c4,#6B6478)}
+.sol-ed-fim{font-size:13px}
+.sol-ed-ac{display:flex;gap:6px;justify-content:flex-end}
+.sol-ed-ac button{height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--c2,#E6DFEE);background:transparent;font-size:12px;font-weight:700;cursor:pointer;color:inherit;transition:background-color 160ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}
+.sol-ed-ac button:hover{background:rgba(79,63,145,.08)}
+.sol-ed-ac button:active{transform:scale(.96)}
+.sol-ed-vz{margin-top:10px;padding:14px;border:1px dashed var(--c2,#E6DFEE);border-radius:12px;font-size:12.5px;color:var(--c4,#6B6478);text-align:center}
+@media (max-width:640px){.sol-ed-l{grid-template-columns:1fr 1fr}.sol-ed-ac{grid-column:1 / -1}}
+@media (prefers-reduced-motion:reduce){.sol-ed{animation:none}}
+
+/* 02/12/2026: abas de mês no calendário das solicitações */
+.sol-mes-tabs{display:inline-flex;gap:4px;margin-left:12px;padding:3px;border-radius:10px;background:var(--c1,#F2EEF7);vertical-align:middle}
+.sol-mes-tabs button{appearance:none;border:0;background:transparent;padding:5px 12px;border-radius:8px;font:inherit;font-size:12.5px;font-weight:700;color:var(--c4,#6B6478);cursor:pointer;transition:background-color 160ms ease,color 160ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}
+.sol-mes-tabs button.on{background:var(--sup,#fff);color:var(--preto,#1F1A2B);box-shadow:0 1px 4px rgba(31,26,43,.12)}
+.sol-mes-tabs button:active{transform:scale(.96)}
 </style>
 <style>
 /* ===================== Solicitações v2 (16/11/2026) ===================== */
@@ -353,12 +380,12 @@ var SOL_IC = {
 var SOL_COR = { TROCA_CASADA: '#D80073', TROCA_FOLGA: '#0E8A8A', HORARIO: '#3D7BE0', ALMOCO: '#E08A1E', JANELA_0800: '#7E57C2', ATUACAO: '#4F3F91', INCLUSAO: '#1F9D57' };
 var SOL_ORDEM_TIPOS = ['TROCA_CASADA', 'TROCA_FOLGA', 'HORARIO', 'ALMOCO', 'JANELA_0800', 'ATUACAO'];
 var SOL_DESC = {
-  TROCA_CASADA: ['Duas pessoas trocam dias de trabalho e folga na mesma semana, ou trocam o horário entre si (num dia ou sem data fim).', 'Ex.: Ana folga na quinta e trabalha na sexta; Bia faz o contrário'],
+  TROCA_CASADA: ['Duas pessoas trocam dias de trabalho e folga na mesma semana, trocam o horário entre si ou trocam só a atuação (num dia ou sem data fim).', 'Ex.: Ana folga na quinta e trabalha na sexta; Bia faz o contrário'],
   TROCA_FOLGA: ['A pessoa folga num dia em que trabalharia e trabalha numa folga da mesma semana, sem envolver ninguém.', 'Ex.: folga na terça e trabalha no sábado'],
-  HORARIO: ['Muda a entrada para 08:00, 09:00, 10:00 ou 11:00, num dia ou num período. A jornada continua de 9 horas.', 'Ex.: entrada às 09:00 (09:00 às 18:00)'],
-  ALMOCO: ['Muda só o horário do almoço, dentro do turno da pessoa. A entrada e a saída continuam iguais.', 'Ex.: almoço passa para 13:00'],
-  JANELA_0800: ['Muda o horário em que a pessoa fica no 0800, dentro do mesmo turno. Só para quem é de 0800 e chat.', 'Ex.: 0800 das 13:00 às 16:20'],
-  ATUACAO: ['Passa a pessoa de 0800 e chat para assíncrono, ou o contrário.', 'Ex.: de 0800 e chat para assíncrono']
+  HORARIO: ['Muda a entrada para um dos horários usados nas escalas, num dia ou num período. A jornada continua a mesma: o almoço, as atuações e as pausas acompanham a nova entrada.', 'Ex.: entrada às 09:40 (09:40 às 17:52)'],
+  ALMOCO: ['Muda só o horário do almoço, dentro do turno da pessoa. A entrada e a saída continuam iguais, e as atuações em volta se ajustam sem perder horas.', 'Ex.: almoço passa para 13:00'],
+  JANELA_0800: ['Muda o início do 0800 dentro do mesmo turno, com o mesmo tempo de 0800 da pessoa (pode passar pelo almoço). Para quem tem 0800.', 'Ex.: 0800 a partir das 11:20'],
+  ATUACAO: ['Muda a atuação de cada trecho do dia (0800, Chat, Assíncrono ou Reclame Aqui), mantendo os horários: com atalhos prontos ou trechos personalizados.', 'Ex.: de 0800 e assíncrono para só chat']
 };
 var SOL_ST = { AGUARDANDO_GESTAO: 'Aguardando Aprovação da Gestão', PENDENTE: 'Aguardando Análise', EM_ANALISE: 'Em Análise', AGUARDANDO_INFO: 'Aguardando Informações', APROVADA: 'Aprovada', RECUSADA: 'Recusada', CANCELADA: 'Cancelada', EXPIRADA: 'Expirada' };
 var SOL_STK = { AGUARDANDO_GESTAO: '#E0702D', PENDENTE: '#F0B429', EM_ANALISE: '#3D7BE0', AGUARDANDO_INFO: '#8A3FB0', APROVADA: '#1F9D57', RECUSADA: '#C0392B', CANCELADA: '#8C8A99', EXPIRADA: '#8C8A99' };
@@ -640,18 +667,80 @@ function solDetalhe(id) {
 }
 
 /* ---------- ajustes do WFM na aprovação: almoço e 0800 quando o pedido muda a entrada ou passa para 0800 e chat ---------- */
+/* 01/12/2026: jornada da pessoa (saída − entrada da escala), em vez de 9h fixas */
+/* 01/12/2026: atuação lida dos blocos dos dias (0800, Chat, Assíncrono, Reclame Aqui, Onboarding), não do grupo do mês */
+function solAtuDias(m, ini) { var t = {}; Object.keys((m && m.d) || {}).forEach(function (d) { if (+d < (ini || 1)) return; var x = m.d[d]; ((x && x[3]) || []).forEach(function (b) { if (!b) return; var k = b[3] === 'ra' ? 'ra' : (b[3] === 'onb' ? 'onb' : b[0]); if (k) t[k] = 1; }); }); var ord = [['0800', '0800'], ['chat', 'Chat'], ['ass', 'Assíncrono'], ['ra', 'Reclame Aqui'], ['onb', 'Onboarding']], l = ord.filter(function (o) { return t[o[0]]; }).map(function (o) { return o[1]; }); return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || ''); }
+/* 01/12/2026: horários de entrada que existem nas escalas do mês (inclui os quebrados), sempre com 08, 09, 10 e 11h */
+function solEntradasMes(mes, atual) { var s = { '08:00': 1, '09:00': 1, '10:00': 1, '11:00': 1 }; ((estado.sol && estado.sol.pessoas) || []).forEach(function (p) { var m = p.esc && p.esc[mes]; if (!m) return; Object.keys(m.d || {}).forEach(function (d) { var x = m.d[d], h = x && String(x[0] || ''); if (/^\d\d:\d\d$/.test(h) && h >= '06:00' && h <= '15:00') s[h] = 1; }); }); if (atual && /^\d\d:\d\d$/.test(atual)) s[atual] = 1; return Object.keys(s).sort(); }
+
+/* 02/12/2026 — Editor do dia (Mudança de Atuação → Personalizar Trechos): trechos contínuos antes e depois do almoço, de 20 em 20 minutos */
+var SOL_ED_TIPOS = [['0800', '0800'], ['chat', 'Chat'], ['ass', 'Assíncrono'], ['ass|ra', 'Reclame Aqui']];
+function solAtuEditor(corpo, D, mes, mudou) {
+  var box = corpo.querySelector('#solAtuEd'); if (!box) return;
+  if (D.g !== 'PERS') { box.innerHTML = ''; D.mapa = ''; D.modelo = ''; D.mapaOk = false; D._edKey = ''; return; }
+  var p = D.a && solPes(D.a), m = p && p.esc && p.esc[mes];
+  if (!m || !D.de) { box.innerHTML = '<div class="sol-ed-vz">Escolha a pessoa e o dia de início: o dia de trabalho dela aparece aqui para montar os trechos.</div>'; D._edKey = ''; D.mapaOk = false; return; }
+  var d0 = +String(D.de).slice(8), dia = null, dd = 0;
+  for (var k = d0; k <= 31 && !dia; k++) { var x = m.d && m.d[k]; if (String(m.dias || '').charAt(k - 1) === 'T' && x && x[0] && x[2]) { dia = x; dd = k; } }
+  if (!dia) { box.innerHTML = '<div class="sol-ed-vz">Não há dia de trabalho de ' + esc(solNome(D.a)) + ' a partir dessa data neste mês.</div>'; D._edKey = ''; D.mapaOk = false; return; }
+  var key = D.a + '|' + dd + '|' + dia[0] + '|' + (dia[1] || '') + '|' + dia[2];
+  if (D._edKey === key && D._seg) return;
+  D._edKey = key; D.modelo = [dia[0], dia[1] || '', dia[2]];
+  var ent = solMi(dia[0]), sai = solMi(dia[2]), alm = dia[1] ? solMi(dia[1]) : null;
+  var grupos = alm != null ? [[ent, alm], [alm + 60, sai]] : [[ent, sai]];
+  var bl = (dia[3] || []).map(function (b) { return [b[3] === 'ra' ? 'ass|ra' : b[0], solMi(b[1]), solMi(b[2])]; });
+  D._seg = grupos.map(function (g) { var s = bl.filter(function (b) { return b[2] > g[0] && b[1] < g[1] && b[0] !== 'ges'; }).map(function (b) { return [b[0], Math.max(b[1], g[0]), Math.min(b[2], g[1])]; }).sort(function (a, b) { return a[1] - b[1]; }); if (!s.length) s = [['chat', g[0], g[1]]]; s[0][1] = g[0]; for (var i = 1; i < s.length; i++) s[i][1] = s[i - 1][2]; s[s.length - 1][2] = g[1]; return s; });
+  D._grupos = grupos; D._dd = dd;
+  var desenhar = function () {
+    var flat = []; D._seg.forEach(function (s) { s.forEach(function (t) { flat.push([t[0], solHm(t[1]), solHm(t[2])]); }); });
+    D.mapa = flat; D.mapaOk = flat.length > 0;
+    var blocos = flat.map(function (t) { var q = t[0].split('|'); return q[1] ? [q[0], t[1], t[2], q[1]] : [q[0], t[1], t[2]]; });
+    var barra = typeof barraDia === 'function' ? barraDia([dia[0], dia[1] || '', dia[2], blocos], null, false) : '';
+    var grupoHtml = function (gi) {
+      var g = D._grupos[gi], s = D._seg[gi];
+      return '<div class="sol-ed-g"><h4>' + (D._grupos.length > 1 ? (gi === 0 ? 'Antes do Almoço' : 'Depois do Almoço') : 'Turno') + ' <small>' + solHm(g[0]) + ' às ' + solHm(g[1]) + '</small></h4>' + s.map(function (t, i) {
+        var ult = i === s.length - 1, prox = ult ? g[1] : s[i + 1][2], ops = '';
+        if (!ult) for (var f = t[1] + 20; f <= prox - 20; f += 20) ops += '<option value="' + f + '"' + (f === t[2] ? ' selected' : '') + '>' + solHm(f) + '</option>';
+        if (!ult && ops.indexOf('selected') < 0) ops = '<option value="' + t[2] + '" selected>' + solHm(t[2]) + '</option>' + ops;
+        return '<div class="sol-ed-l"><select data-t="' + gi + ',' + i + '" aria-label="Atuação do trecho">' + SOL_ED_TIPOS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === t[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+          '<span class="sol-ed-h">das <b>' + solHm(t[1]) + '</b> até</span>' + (ult ? '<b class="sol-ed-fim">' + solHm(t[2]) + '</b>' : '<select data-f="' + gi + ',' + i + '" aria-label="Fim do trecho">' + ops + '</select>') +
+          '<span class="sol-ed-ac">' + (t[2] - t[1] >= 40 ? '<button type="button" data-div="' + gi + ',' + i + '">Dividir</button>' : '') + (s.length > 1 ? '<button type="button" data-rm="' + gi + ',' + i + '" aria-label="Remover trecho">Remover</button>' : '') + '</span></div>';
+      }).join('') + '</div>';
+    };
+    box.innerHTML = '<div class="sol-ed"><div class="sol-ed-top"><b>Dia de referência: ' + solDiaCurto(mes, dd) + '</b><small>Os trechos valem para todos os dias do período com o mesmo horário (' + dia[0] + ' às ' + dia[2] + '). Dias com outro horário ficam como estão.</small></div><div class="sol-ed-barra">' + barra + '</div>' + D._grupos.map(function (g, gi) { return grupoHtml(gi); }).join('') + '</div>';
+  };
+  var pos = function (a) { var q = String(a).split(','); return [+q[0], +q[1]]; };
+  box.onchange = function (e) {
+    var t = e.target, c;
+    if (t.hasAttribute('data-t')) { c = pos(t.getAttribute('data-t')); D._seg[c[0]][c[1]][0] = t.value; }
+    else if (t.hasAttribute('data-f')) { c = pos(t.getAttribute('data-f')); var s = D._seg[c[0]], f = +t.value; s[c[1]][2] = f; if (s[c[1] + 1]) s[c[1] + 1][1] = f; }
+    else return;
+    var s2 = D._seg[c[0]]; for (var i = s2.length - 1; i > 0; i--) if (s2[i][0] === s2[i - 1][0]) { s2[i - 1][2] = s2[i][2]; s2.splice(i, 1); }
+    desenhar(); if (mudou) mudou();
+  };
+  box.onclick = function (e) {
+    var b = e.target.closest && e.target.closest('[data-div],[data-rm]'); if (!b) return; var c, s;
+    if (b.hasAttribute('data-div')) { c = pos(b.getAttribute('data-div')); s = D._seg[c[0]]; var t = s[c[1]], meio = t[1] + Math.round((t[2] - t[1]) / 2 / 20) * 20; if (meio <= t[1] || meio >= t[2]) return; var novo = t[0] === 'chat' ? '0800' : 'chat'; s.splice(c[1] + 1, 0, [novo, meio, t[2]]); t[2] = meio; }
+    else { c = pos(b.getAttribute('data-rm')); s = D._seg[c[0]]; if (s.length < 2) return; var r = s[c[1]]; if (c[1] > 0) s[c[1] - 1][2] = r[2]; else s[1][1] = r[1]; s.splice(c[1], 1); }
+    desenhar(); if (mudou) mudou();
+  };
+  desenhar();
+}
+function solDiaCurto(mes, d) { try { var dt = new Date(+mes.slice(0, 4), +mes.slice(5, 7) - 1, d); return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dt.getDay()] + ', ' + ('0' + d).slice(-2) + '/' + mes.slice(5, 7); } catch (e) { return d + '/' + mes.slice(5, 7); } }
+
+function solJornadaMin(r) { try { var t = String((r && r.horario) || '').match(/(\d\d:\d\d)\D+(\d\d:\d\d)/); if (t) { var d = solMi(t[2]) - solMi(t[1]); if (d > 120 && d < 840) return d; } } catch (e) { } return 540; }
 function solAjustesBase(s) {
   var D = s.dados || {}, r = solResumoPessoa(D.a, s.mes); if (!r) return null;
   var e0 = r.horario.slice(0, 5), a0 = r.almoco.slice(0, 5);
-  if (s.tipo === 'HORARIO') { var dl = solMi(D.entrada) - solMi(e0); return { ent: D.entrada, almAuto: a0 && a0 !== '—' ? solHm(solMi(a0) + dl) : solHm(solMi(D.entrada) + 240), tem0800: r.g === 'Híbrido', almoco: true }; }
-  if (s.tipo === 'ATUACAO' && D.g === 'Híbrido') return { ent: e0, almAuto: a0, tem0800: true, almoco: false };
+  if (s.tipo === 'HORARIO') { var dl = solMi(D.entrada) - solMi(e0); return { ent: D.entrada, almAuto: a0 && a0 !== '—' ? solHm(solMi(a0) + dl) : solHm(solMi(D.entrada) + 240), tem0800: false, almoco: true, jor: solJornadaMin(r) } /* 02/12/2026: o 0800 acompanha a nova entrada pelo motor de blocos */; }
+  /* 02/12/2026: na Mudança de Atuação os horários dos blocos são mantidos; sem janela do 0800 na aprovação */
   return null;
 }
 function solAjustesHtml(s) {
   var b = solAjustesBase(s); if (!b) return '';
-  var aj = estado.solAj || {}, alm = aj.almocoPH || b.almAuto, opsA = [], e = solMi(b.ent), sai = e + 540;
+  var aj = estado.solAj || {}, alm = aj.almocoPH || b.almAuto, opsA = [], e = solMi(b.ent), sai = e + (b.jor || 540);
   for (var a = e + 120; a + 60 <= sai - 120; a += 20) opsA.push(solHm(a));
-  var ops0 = b.tem0800 ? solOpcoes0800(b.ent, alm) : [];
+  var ops0 = b.tem0800 ? solOpcoes0800(b.ent, alm, b.jor) : [];
   return '<h3 class="sol-h3">Ajustes do WFM</h3><div class="sol-aj"><p>Antes de aprovar, você pode definir ' + (b.almoco ? 'o almoço' + (b.tem0800 ? ' e o horário do 0800' : '') : 'o horário do 0800') + '. Sem escolher nada, ' + (b.almoco ? 'o almoço e o 0800 acompanham a nova entrada' : 'o painel encaixa o 0800 no primeiro horário que couber') + '.</p>' +
     (b.almoco ? '<label>Almoço</label>' + solChips('almocoPH', [''].concat(opsA), aj.almocoPH || '', function (t) { return t ? 'até ' + solHm(solMi(t) + 60) : 'acompanha a entrada (' + b.almAuto + ')'; }).replace('<b></b>', '<b>Automático</b>') : '') +
     (b.tem0800 ? '<label>Início do 0800</label>' + solChips('janelaPH', [''].concat(ops0), aj.janelaPH || '', function (t) { return t ? 'até ' + solHm(solMi(t) + 200) : 'automático'; }).replace('<b></b>', '<b>Automático</b>') : '') + '</div>';
@@ -682,7 +771,7 @@ function solResumoPessoa(email, mes, desde) {
   var p = solPes(email), m = p && p.esc[mes]; if (!m) return null;
   var hoje = estado.sol.hoje.slice(0, 7) === mes ? +estado.sol.hoje.slice(8) : 1, ini = Math.max(hoje, desde || 1), c = function (f) { var k = {}, best = '', n = 0; Object.keys(m.d).forEach(function (d) { if (+d < ini) return; var v = f(m.d[d]); if (!v) return; k[v] = (k[v] || 0) + 1; if (k[v] > n) { n = k[v]; best = v; } }); return best || '—'; };
   var folgas = []; for (var i = ini; i <= m.dias.length && folgas.length < 6; i++) if (m.dias.charAt(i - 1) !== 'T') folgas.push(SOL_WD[new Date(mes + '-' + ('0' + i).slice(-2) + 'T12:00:00').getDay()].toLowerCase() + ' ' + i);
-  return { nome: p.nome, coord: p.coord, atuacao: m.g === 'Híbrido' ? '0800 e Chat' : (m.g || '—'), g: m.g,
+  return { nome: p.nome, coord: p.coord, atuacao: solAtuDias(m, ini) || (m.g === 'Híbrido' ? '0800 e Chat' : (m.g || '—')), g: m.g,
     horario: c(function (x) { return x[0] + ' às ' + x[2]; }), almoco: c(function (x) { return x[1] ? x[1] + ' às ' + solHm(solMi(x[1]) + 60) : ''; }),
     v0800: m.g === 'Híbrido' ? c(function (x) { var b = (x[3] || []).filter(function (y) { return y[0] === '0800'; })[0]; return b ? b[1] + ' às ' + b[2] : ''; }) : '', folgas: folgas.join(' · ') || '—' };
 }
@@ -697,22 +786,13 @@ function solOpcoesAlmoco(dias) {
   if (!dias.length) return [];
   var ok = null;
   dias.forEach(function (x) { if (!x) return; var e = solMi(x[0]), s = solMi(x[2]), b = (x[3] || []).filter(function (y) { return y[0] === '0800'; })[0], l = [];
-    for (var a = e + 120; a + 60 <= s - 120; a += 20) { if (b && a < solMi(b[2]) && a + 60 > solMi(b[1])) continue; l.push(solHm(a)); }
+    for (var a = e + 120; a + 60 <= s - 120; a += 20) { l.push(solHm(a)); } /* 02/12/2026: o motor recorta os blocos em volta do almoço */
     ok = ok === null ? l : ok.filter(function (t) { return l.indexOf(t) >= 0; }); });
   return ok || [];
 }
 /* horários possíveis do 0800 nos dias escolhidos: dentro do turno, fora do almoço e com o mesmo tempo de 0800 de hoje */
-function solOpcoesJanela(dias) {
-  if (!dias.length) return [];
-  var ok = null;
-  dias.forEach(function (x) { if (!x) return; var e = solMi(x[0]), s = solMi(x[2]), a = x[1] ? solMi(x[1]) : -999, b = (x[3] || []).filter(function (y) { return y[0] === '0800'; })[0], dur = b ? solMi(b[2]) - solMi(b[1]) : 200, l = [];
-    for (var j = e; j + dur <= s; j += 20) { if (j < a + 60 && j + dur > a) continue; l.push(solHm(j)); }
-    ok = ok === null ? l : ok.filter(function (t) { return l.indexOf(t) >= 0; }); });
-  return ok || [];
-}
-/* inícios possíveis do 0800 (3h20) num turno de 9h com o almoço dado */
-function solOpcoes0800(ent, alm) {
-  var e = solMi(ent), s = e + 540, a = solMi(alm), r = [];
+function solOpcoesJanela(dias) { /* 02/12/2026: total real de 0800 da pessoa, contado nos minutos de trabalho (pode passar pelo almoço) */ if (!dias.length) return []; var ok = null; dias.forEach(function (x) { if (!x || !x[0] || !x[2]) { ok = []; return; } var e = solMi(x[0]), s = solMi(x[2]), a = x[1] ? solMi(x[1]) : null, mins = []; for (var t = e; t < s; t++) { if (a != null && t >= a && t < a + 60) continue; mins.push(t); } var n8 = 0; (x[3] || []).forEach(function (b) { if (b[0] === '0800') n8 += solMi(b[2]) - solMi(b[1]); }); var l = []; if (n8 > 0) for (var j = e; j < s; j += 20) { var ix = mins.indexOf(j); if (ix >= 0 && ix + n8 <= mins.length) l.push(solHm(j)); } ok = ok === null ? l : ok.filter(function (t) { return l.indexOf(t) >= 0; }); }); return ok || []; } /* inícios possíveis do 0800 (3h20) num turno de 9h com o almoço dado */
+function solOpcoes0800(ent, alm, jor) { var e = solMi(ent), s = e + (jor || 540), a = solMi(alm), r = [];
   for (var j = e; j + 200 <= s; j += 20) { if (j < a + 60 && j + 200 > a) continue; r.push(solHm(j)); }
   return r;
 }
@@ -726,16 +806,16 @@ function solForm(w, tipo) {
   var mes = r.meses[0] || r.hoje.slice(0, 7), corpo = w.querySelector('#solNc'), pe = w.querySelector('#solNpe');
   w.querySelector('.solm-cab').style.setProperty('--tk', SOL_COR[tipo]); w.querySelector('.solm-cab .sx-ic').innerHTML = solIc(tipo); w.querySelector('.solm-cab h2').textContent = r.tipos[tipo]; $('solPs').innerHTML = solPassos(2);
   var range = /^(HORARIO|ALMOCO|JANELA_0800|ATUACAO)$/.test(tipo), A = function () { return D.a ? solPrim(D.a) : 'a pessoa 1'; }, B = function () { return D.b ? solPrim(D.b) : 'a pessoa 2'; };
-  var semana = function (iso) { var d = new Date(iso + 'T12:00:00'); return +iso.slice(8) - d.getDay(); };
+  var semana = function (iso) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - d.getDay()); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }; /* 02/12/2026: semana pela data (domingo), vale na virada do mês */
   var bloco = function (n, tit, sub, inner, id) { return '<section class="sol-bloco" data-bl="' + n + '"' + (id ? ' id="' + id + '"' : '') + '><span class="sx-n">' + n + '</span><h4>' + tit + (sub ? '<small>' + sub + '</small>' : '') + '</h4>' + inner + '</section>'; };
   var pick = function (k, rot) { return '<div class="sol-c"><label>' + rot + '</label><div class="sol-pk" data-pk="' + k + '"></div></div>'; };
   var quem = tipo === 'TROCA_CASADA' ? '<div class="sol-f">' + pick('a', 'Primeira Pessoa') + pick('b', 'Segunda Pessoa') + '</div>' : '<div class="sol-f"><div class="sx-lg">' + pick('a', 'Pessoa') + '</div></div>';
   var html = bloco(1, tipo === 'TROCA_CASADA' ? 'Quem Vai Trocar' : 'Quem', tipo === 'TROCA_CASADA' ? 'Veja abaixo o horário e a atuação de cada pessoa.' : '', quem + '<div id="solAt"></div>');
   html += bloco(2, 'Quando', '', '<div id="solQuando"></div>');
-  if (tipo === 'HORARIO') html += bloco(3, 'Nova Entrada', 'A jornada é sempre de 9 horas. O almoço e o 0800 acompanham a entrada, e o WFM pode ajustar na aprovação.', '<div id="solEnt"></div>');
+  if (tipo === 'HORARIO') html += bloco(3, 'Nova Entrada', 'A jornada continua a mesma da escala da pessoa: a saída acompanha a nova entrada. O almoço e o 0800 acompanham a entrada, e o WFM pode ajustar na aprovação.', '<div id="solEnt"></div>');
   if (tipo === 'ALMOCO') html += bloco(3, 'Novo Almoço', 'Só aparecem horários dentro do turno da pessoa e fora do 0800. O almoço dura 1 hora.', '<div id="solAlm"></div>');
-  if (tipo === 'JANELA_0800') html += bloco(3, 'Novo Horário do 0800', 'Só aparecem horários dentro do turno da pessoa e fora do almoço. O tempo no 0800 continua o mesmo.', '<div id="solJan"></div>');
-  if (tipo === 'ATUACAO') html += bloco(3, 'Nova Atuação', 'Ao passar para 0800 e chat, o WFM define o horário do 0800 na aprovação.', '<div class="sol-ops" data-ops="g"><button type="button" class="sol-op" data-v="Híbrido">0800 e Chat</button><button type="button" class="sol-op" data-v="Assíncrono">Assíncrono</button></div>');
+  if (tipo === 'JANELA_0800') html += bloco(3, 'Novo Horário do 0800', 'Escolha o novo início do 0800. O tempo total de 0800 da pessoa continua o mesmo (pode passar pelo almoço) e as outras atuações ocupam o resto do turno, na mesma ordem.', '<div id="solJan"></div>');
+  if (tipo === 'ATUACAO') html += bloco(3, 'Nova Atuação', 'Os horários da pessoa continuam os mesmos: muda só a atuação de cada trecho do dia. Com 0800 de 6h ou mais, as duas pausas de 10 min entram sozinhas; sem 0800, as pausas saem.', '<div class="sol-ops" data-ops="g">' + [['CHAT', 'Só Chat'], ['0800', 'Só 0800'], ['0800_CHAT', '0800 e Chat'], ['0800_ASS', '0800 e Assíncrono'], ['ASS', 'Assíncrono'], ['RA', 'Reclame Aqui'], ['PERS', 'Personalizar Trechos']].map(function (o) { return '<button type="button" class="sol-op' + (o[0] === 'PERS' ? ' sol-op-pers' : '') + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div><div id="solAtuEd"></div>');
   if (tipo === 'TROCA_CASADA') html += bloco(3, 'Horário nos Dias Trocados', '', '<div id="solHorBl"></div>');
   var nPri = tipo === 'TROCA_FOLGA' ? 3 : 4;
   html += bloco(nPri, 'Prioridade e Motivo', '', '<div class="sol-ops" data-pri>' + [['URGENTE', 'Urgente', '#E53958'], ['ALTA', 'Alta', '#F08A24'], ['MEDIA', 'Média', '#3D7BE0'], ['BAIXA', 'Baixa', '#8C8A99']].map(function (p) { return '<button type="button" class="sol-op' + (est.pri === p[0] ? ' on' : '') + '" data-v="' + p[0] + '" style="--pk:' + p[2] + '"><span class="sx-pt"></span>' + p[1] + '</button>'; }).join('') + '</div>' +
@@ -799,8 +879,7 @@ function solForm(w, tipo) {
     }
     var cab = '', leg = '', esc2 = '', regra = '<div class="sol-regra">' + solSvg('<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>') + '<span>Regras: troca dentro da mesma semana (domingo a sábado), 5 dias de trabalho e 2 de folga por semana e no máximo 2 domingos de trabalho no mês.</span></div>';
     if (tipo === 'TROCA_CASADA') {
-      cab = '<div class="sol-ops" data-ops="modo"><button type="button" class="sol-op' + (D.modo === 'DIAS' ? ' on' : '') + '" data-v="DIAS">Trocar Dias de Trabalho e Folga</button><button type="button" class="sol-op' + (D.modo === 'HORARIO' ? ' on' : '') + '" data-v="HORARIO">Trocar o Horário</button></div>' +
-        (D.modo === 'HORARIO' ? '<div class="sol-ops" data-ops="dur" style="margin-top:8px"><button type="button" class="sol-op' + (!D.semFim ? ' on' : '') + '" data-v="">Só em um Dia</button><button type="button" class="sol-op' + (D.semFim ? ' on' : '') + '" data-v="1">A Partir de um Dia, Sem Data Fim</button></div>' : '');
+      cab = '<div class="sol-ops" data-ops="modo"><button type="button" class="sol-op' + (D.modo === 'DIAS' ? ' on' : '') + '" data-v="DIAS">Trocar Dias de Trabalho e Folga</button><button type="button" class="sol-op' + (D.modo === 'HORARIO' ? ' on' : '') + '" data-v="HORARIO">Trocar o Horário</button><button type="button" class="sol-op' + (D.modo === 'ATUACAO' ? ' on' : '') + '" data-v="ATUACAO">Trocar Só a Atuação</button></div>' + ((D.modo === 'HORARIO' || D.modo === 'ATUACAO') ? '<div class="sol-ops" data-ops="dur" style="margin-top:8px"><button type="button" class="sol-op' + (!D.semFim ? ' on' : '') + '" data-v="">Só em um Dia</button><button type="button" class="sol-op' + (D.semFim ? ' on' : '') + '" data-v="1">A Partir de um Dia, Sem Data Fim</button></div>' : '');
       leg = D.modo === 'DIAS' ? '<div class="sol-cal-leg"><span><i style="--k:color-mix(in srgb,#D80073 25%,#fff)"></i>' + esc(A()) + ' trabalha e ' + esc(B()) + ' folga</span><span><i style="--k:color-mix(in srgb,#4F3F91 25%,#fff)"></i>' + esc(A()) + ' folga e ' + esc(B()) + ' trabalha</span></div>' + regra
         : '<div class="sol-cal-leg"><span><i style="--k:color-mix(in srgb,#D80073 25%,#fff)"></i>' + (D.semFim ? 'Escolha o primeiro dia da troca' : 'As duas trabalham: dá para trocar o horário') + '</span></div>';
       esc2 = D.modo === 'DIAS' ? '<div class="sol-escolha"><span class="' + (D.dA ? 'ok' : '') + '" style="--k:#D80073"><i></i>Dia em que ' + esc(A()) + ' folga e ' + esc(B()) + ' trabalha no lugar: <b>' + (D.dA ? solBr(D.dA) : 'clique num dia rosa') + '</b></span><span class="' + (D.dB ? 'ok' : '') + '" style="--k:#4F3F91"><i></i>Dia em que ' + esc(A()) + ' trabalha no lugar de ' + esc(B()) + ': <b>' + (D.dB ? solBr(D.dB) : 'clique num dia roxo') + '</b></span></div>'
@@ -814,17 +893,15 @@ function solForm(w, tipo) {
       esc2 = '<div class="sol-escolha"><span class="' + (D.de ? 'ok' : '') + '"><i></i>A partir de: <b>' + (D.de ? solBr(D.de) : 'clique no primeiro dia') + '</b></span>' + (D.semFim ? '<span class="ok"><i></i>Até: <b>sem data fim</b></span>' : '<span class="' + (D.ate ? 'ok' : '') + '"><i></i>Até: <b>' + (D.ate ? solBr(D.ate) : D.de ? 'clique no último dia (ou no mesmo, para um dia só)' : '—') + '</b></span>') + '</div>';
     }
     var qq = est.calFeito ? ' q' : ''; est.calFeito = true;
-    alvo.innerHTML = '<div class="sol-cal' + qq + '">' + cab + '<div class="sol-cal-cab"><b>' + (tipo === 'TROCA_CASADA' ? 'Escalas de ' + esc(A()) + ' e ' + esc(B()) : 'Escala de ' + esc(A())) + ' · ' + ['', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+mes.slice(5)] + '</b></div>' + leg +
+    alvo.innerHTML = '<div class="sol-cal' + qq + '">' + cab + '<div class="sol-cal-cab"><b>' + (tipo === 'TROCA_CASADA' ? 'Escalas de ' + esc(A()) + ' e ' + esc(B()) : 'Escala de ' + esc(A())) + ' · ' + ['', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+mes.slice(5)] + '</b>' + (r.meses.length > 1 ? '<div class="sol-mes-tabs" role="tablist" aria-label="Mês">' + r.meses.filter(function (m2) { return pa && pa.esc[m2] && (tipo !== 'TROCA_CASADA' || (pb && pb.esc[m2])); }).map(function (m2) { return '<button type="button" role="tab" data-mes="' + m2 + '"' + (m2 === mes ? ' class="on" aria-selected="true"' : '') + '>' + ['', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][+m2.slice(5)] + '</button>'; }).join('') + '</div>' : '') + '</div>' + leg +
       '<div class="sol-cal-g">' + SOL_WD.map(function (x) { return '<span class="sx-wd">' + x + '</span>'; }).join('') + cel + '</div>' + esc2 + '</div>';
-    alvo.querySelectorAll('.sol-dia[data-d]').forEach(function (b) { b.onclick = function () {
-      var d = +b.getAttribute('data-d'), iso = solIso(mes, d), ta = ea.dias.charAt(d - 1) === 'T';
+    alvo.querySelectorAll('[data-mes]').forEach(function (b) { b.onclick = function () { mes = b.getAttribute('data-mes'); quando(); if (typeof blocoTipo === 'function') blocoTipo(); mudou(); }; }); alvo.querySelectorAll('.sol-dia[data-d]').forEach(function (b) { b.onclick = function () { var d = +b.getAttribute('data-d'), iso = solIso(mes, d), ta = ea.dias.charAt(d - 1) === 'T';
       if ((tipo === 'TROCA_CASADA' && D.modo === 'DIAS') || tipo === 'TROCA_FOLGA') {
         var ref = tipo === 'TROCA_FOLGA' ? (D.dTrab || D.dFolga) : (D.dA || D.dB), sel = tipo === 'TROCA_FOLGA' ? (D.dTrab === iso || D.dFolga === iso) : (D.dA === iso || D.dB === iso);
         if (ref && !sel && semana(ref) !== semana(iso) && !(tipo === 'TROCA_FOLGA' ? (D.dTrab && D.dFolga) : (D.dA && D.dB))) return toast('A troca precisa ser dentro da mesma semana (domingo a sábado).', true);
         if (ref && !sel && semana(ref) !== semana(iso)) { if (tipo === 'TROCA_FOLGA') { D.dTrab = ''; D.dFolga = ''; } else { D.dA = ''; D.dB = ''; } }
       }
-      if (tipo === 'TROCA_CASADA') { var tb = eb.dias.charAt(d - 1) === 'T';
-        if (D.modo === 'HORARIO') { if (D.semFim) D.dA = iso; else if (ta && tb) D.dA = D.dA === iso ? '' : iso; else return toast('Para trocar o horário num dia, as duas pessoas precisam trabalhar nele.', true); }
+      if (tipo === 'TROCA_CASADA') { var tb = eb.dias.charAt(d - 1) === 'T'; if (D.modo === 'HORARIO' || D.modo === 'ATUACAO') { if (D.semFim) D.dA = iso; else if (ta && tb) D.dA = D.dA === iso ? '' : iso; else return toast('Para trocar o horário num dia, as duas pessoas precisam trabalhar nele.', true); }
         else if (ta && !tb) D.dA = D.dA === iso ? '' : iso; else if (!ta && tb) D.dB = D.dB === iso ? '' : iso; else return toast('Nesse dia ' + (ta ? 'as duas pessoas trabalham' : 'as duas pessoas folgam') + ': escolha um dia colorido.', true); }
       else if (tipo === 'TROCA_FOLGA') { if (ta) D.dTrab = D.dTrab === iso ? '' : iso; else D.dFolga = D.dFolga === iso ? '' : iso; }
       else { if (D.semFim || !D.de || (D.de && D.ate) || iso < D.de) { D.de = iso; D.ate = ''; } else D.ate = iso; }
@@ -837,13 +914,13 @@ function solForm(w, tipo) {
   /* ---- o que falta e prévia automática ---- */
   var falta = function () {
     var f = [], ok = function (c, t) { f.push([!!c, t]); };
-    if (tipo === 'TROCA_CASADA') { ok(D.a && D.b, 'Escolher as duas pessoas'); if (D.modo === 'HORARIO') ok(D.dA, D.semFim ? 'Escolher a partir de que dia' : 'Escolher o dia da troca de horário'); else { ok(D.dA, 'Escolher o dia em que ' + A() + ' folga'); ok(D.dB, 'Escolher o dia em que ' + A() + ' trabalha no lugar de ' + B()); } }
+    if (tipo === 'TROCA_CASADA') { ok(D.a && D.b, 'Escolher as duas pessoas'); if (D.modo === 'HORARIO' || D.modo === 'ATUACAO') ok(D.dA, D.semFim ? 'Escolher a partir de que dia' : 'Escolher o dia da troca de horário'); else { ok(D.dA, 'Escolher o dia em que ' + A() + ' folga'); ok(D.dB, 'Escolher o dia em que ' + A() + ' trabalha no lugar de ' + B()); } }
     else if (tipo === 'TROCA_FOLGA') { ok(D.a, 'Escolher a pessoa'); ok(D.dTrab, 'Escolher o dia de trabalho que vira folga'); ok(D.dFolga, 'Escolher a folga que vira dia de trabalho'); }
     else { ok(D.a, 'Escolher a pessoa'); ok(D.de, 'Escolher o primeiro dia'); ok(D.semFim || D.ate, 'Escolher o último dia ou marcar Sem Data Fim');
-      if (tipo === 'HORARIO') ok(D.entrada, 'Escolher a nova entrada'); if (tipo === 'ALMOCO') ok(D.almoco, 'Escolher o novo almoço'); if (tipo === 'JANELA_0800') ok(D.janela, 'Escolher o novo horário do 0800'); if (tipo === 'ATUACAO') ok(D.g, 'Escolher a nova atuação'); }
+      if (tipo === 'HORARIO') ok(D.entrada, 'Escolher a nova entrada'); if (tipo === 'ALMOCO') ok(D.almoco, 'Escolher o novo almoço'); if (tipo === 'JANELA_0800') ok(D.janela, 'Escolher o novo horário do 0800'); if (tipo === 'ATUACAO') ok(D.g && (D.g !== 'PERS' || D.mapaOk), D.g === 'PERS' ? 'Montar os trechos do dia' : 'Escolher a nova atuação'); }
     return f;
   };
-  var dados = function () { var o = {}; Object.keys(D).forEach(function (k) { if (D[k] !== '' && D[k] != null && D[k] !== false) o[k] = D[k]; }); if (tipo === 'TROCA_CASADA' && D.modo === 'HORARIO') { o.dB = o.dA; delete o.horario; } return o; };
+  var dados = function () { var o = {}; Object.keys(D).forEach(function (k) { if (D[k] !== '' && D[k] != null && D[k] !== false) o[k] = D[k]; }); if (tipo === 'TROCA_CASADA' && (D.modo === 'HORARIO' || D.modo === 'ATUACAO')) { o.dB = o.dA; delete o.horario; } return o; };
   var comentarioOk = function () { return ($('sf_com').value || '').trim().length >= 10; };
   var pronto = function () { var b = $('solIrRev'); if (b) b.classList.toggle('pronto', est.prevOk && comentarioOk()); var sm = $('solPrev') && $('solPrev').querySelector('.sol-conf small'); if (sm) sm.textContent = comentarioOk() ? 'Clique em Revisar Pedido para conferir e enviar.' : 'Falta só escrever o motivo do pedido.'; };
   var prever = function () {
@@ -864,8 +941,8 @@ function solForm(w, tipo) {
     else at.innerHTML = D.a ? '<div class="sol-pcs um">' + solPessoaCard(D.a, mes, tipo === 'TROCA_FOLGA' ? 'FOLGA' : tipo === 'JANELA_0800' ? 'JANELA' : tipo, 'Escala atual') + '</div>' : '';
   };
   var blocoTipo = function () {
-    if (tipo === 'HORARIO') { var ra = D.a && solResumoPessoa(D.a, mes), atual = ra && ra.horario.slice(0, 5);
-      $('solEnt').innerHTML = solChips('entrada', ['08:00', '09:00', '10:00', '11:00'], D.entrada, function (t) { return 'às ' + solHm(solMi(t) + 540); }, function (t) { return atual === t ? 'Horário atual' : ''; });
+    if (tipo === 'HORARIO') { var ra = D.a && solResumoPessoa(D.a, mes), atual = ra && ra.horario.slice(0, 5); D.jornadaMin = solJornadaMin(ra);
+      $('solEnt').innerHTML = solChips('entrada', solEntradasMes(mes, D.entrada), D.entrada, function (t) { return 'às ' + solHm(solMi(t) + solJornadaMin(ra)); }, function (t) { return atual === t ? 'Horário atual' : ''; });
       $('solEnt').querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { D.entrada = b.getAttribute('data-v'); blocoTipo(); mudou(); }; }); }
     if (tipo === 'ALMOCO') { var ds = diasEscolhidos();
       if (!D.a || !D.de) { $('solAlm').innerHTML = '<div class="sol-falta"><span>Escolha a pessoa e os dias para ver os horários possíveis.</span></div>'; return; }
@@ -878,15 +955,15 @@ function solForm(w, tipo) {
       $('solJan').innerHTML = solChips('janela', opj, D.janela, function (t) { return 'até ' + solHm(solMi(t) + dur); }, function (t) { return atj === t ? 'Horário atual' : ''; });
       $('solJan').querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { D.janela = b.getAttribute('data-v'); blocoTipo(); mudou(); }; }); }
     if (tipo === 'TROCA_CASADA') { var hb = $('solHorBl');
-      hb.innerHTML = '<div class="sol-regra">' + solSvg('<path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/>') + '<span>' + (D.modo === 'HORARIO' ? 'Cada pessoa passa a trabalhar no horário e na atuação da outra: entrada, almoço, saída e 0800' + (D.semFim ? ', em todos os dias de trabalho a partir da data escolhida' : '') + '.' : 'Quem trabalha no dia da outra pessoa assume o horário e a atuação dela nesse dia: entrada, almoço, saída e 0800.') + '</span></div>';
+      hb.innerHTML = '<div class="sol-regra">' + solSvg('<path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/>') + '<span>' + (D.modo === 'ATUACAO' ? 'Cada pessoa mantém o próprio horário e passa a ter a atuação da outra, nos dias em que as duas têm o mesmo horário.' : D.modo === 'HORARIO' ? 'Cada pessoa passa a trabalhar no horário e na atuação da outra: entrada, almoço, saída e 0800' + (D.semFim ? ', em todos os dias de trabalho a partir da data escolhida' : '') + '.' : 'Quem trabalha no dia da outra pessoa assume o horário e a atuação dela nesse dia: entrada, almoço, saída e 0800.') + '</span></div>';
       hb.querySelectorAll('[data-ops="horario"] [data-v]').forEach(function (b) { b.onclick = function () { D.horario = b.getAttribute('data-v'); blocoTipo(); mudou(); }; }); }
   };
   var tPrev = null, mudou = function () {
     blocoAtual(); blocoTipo();
-    corpo.querySelectorAll('[data-bl]').forEach(function (sx) { var n = +sx.getAttribute('data-bl'), f = falta(); var ok = n === 1 ? (tipo === 'TROCA_CASADA' ? D.a && D.b : D.a) : n === 2 ? f.filter(function (x) { return /dia|Sem Data/.test(x[1]); }).every(function (x) { return x[0]; }) : n === nPri ? comentarioOk() : (n === 3 && tipo !== 'TROCA_FOLGA') ? (tipo === 'HORARIO' ? !!D.entrada : tipo === 'ALMOCO' ? !!D.almoco : tipo === 'JANELA_0800' ? !!D.janela : tipo === 'ATUACAO' ? !!D.g : true) : false; sx.querySelector('.sx-n').classList.toggle('ok', !!ok); });
-    clearTimeout(tPrev); tPrev = setTimeout(prever, 280); if (typeof atualizarAvatares === 'function') atualizarAvatares();
+    corpo.querySelectorAll('[data-bl]').forEach(function (sx) { var n = +sx.getAttribute('data-bl'), f = falta(); var ok = n === 1 ? (tipo === 'TROCA_CASADA' ? D.a && D.b : D.a) : n === 2 ? f.filter(function (x) { return /dia|Sem Data/.test(x[1]); }).every(function (x) { return x[0]; }) : n === nPri ? comentarioOk() : (n === 3 && tipo !== 'TROCA_FOLGA') ? (tipo === 'HORARIO' ? !!D.entrada : tipo === 'ALMOCO' ? !!D.almoco : tipo === 'JANELA_0800' ? !!D.janela : tipo === 'ATUACAO' ? (!!D.g && (D.g !== 'PERS' || !!D.mapaOk)) : true) : false; sx.querySelector('.sx-n').classList.toggle('ok', !!ok); });
+    if (tipo === 'ATUACAO' && D.g === 'PERS') solAtuEditor(corpo, D, mes, mudou); clearTimeout(tPrev); tPrev = setTimeout(prever, 280); if (typeof atualizarAvatares === 'function') atualizarAvatares();
   };
-  corpo.querySelectorAll('[data-ops="g"]').forEach(function (g) { g.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { D.g = b.getAttribute('data-v'); g.querySelectorAll('[data-v]').forEach(function (x) { x.classList.toggle('on', x === b); }); mudou(); }; }); });
+  corpo.querySelectorAll('[data-ops="g"]').forEach(function (g) { g.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { D.g = b.getAttribute('data-v'); g.querySelectorAll('[data-v]').forEach(function (x) { x.classList.toggle('on', x === b); }); if (tipo === 'ATUACAO') solAtuEditor(corpo, D, mes, mudou); mudou(); }; }); });
   corpo.querySelector('[data-pri]').querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { est.pri = b.getAttribute('data-v'); corpo.querySelectorAll('[data-pri] [data-v]').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
   $('sf_com').onchange = $('sf_com').oninput = function () { var n = this.value.trim().length, c = $('solCont'); c.textContent = n + (n >= 10 ? ' caracteres' : ' / mínimo 10'); c.className = 'sx-cont' + (n >= 10 ? ' ok' : ''); var bl = corpo.querySelector('[data-bl="' + nPri + '"] .sx-n'); if (bl) bl.classList.toggle('ok', n >= 10); pronto(); };
   var PRI = { URGENTE: ['Urgente', '#E53958'], ALTA: ['Alta', '#F08A24'], MEDIA: ['Média', '#3D7BE0'], BAIXA: ['Baixa', '#8C8A99'] };
