@@ -89,13 +89,17 @@
 <script>
 /* ============ nomes, fotos ============ */
 function nomeDoEmail(email){ var p=String(email||'').split('@')[0].split(/[._-]+/).filter(Boolean); return p.map(function(x){ return x.charAt(0).toUpperCase()+x.slice(1); }).slice(0,2).join(' '); }
+/* 03/12/2026: fotos sob demanda — a bolinha mostra as iniciais e a foto só baixa quando chega perto da tela (antes baixavam todas de uma vez) */
+var AV_IO = (typeof IntersectionObserver === 'function') ? new IntersectionObserver(function(es){ es.forEach(function(e){ if(!e.isIntersecting) return; var el=e.target, u=el.getAttribute('data-fbg'); AV_IO.unobserve(el); if(!u) return; var im=new Image(); im.onload=function(){ el.style.backgroundImage="url('"+u+"')"; el.textContent=''; el.removeAttribute('data-fbg'); }; im.src=u; }); }, { rootMargin: '200px' }) : null;
+if (AV_IO) { var avIni = function(){ new MutationObserver(function(ms){ ms.forEach(function(mu){ mu.addedNodes.forEach(function(n){ if(n.nodeType!==1) return; if(n.hasAttribute && n.hasAttribute('data-fbg')) AV_IO.observe(n); if(n.querySelectorAll) n.querySelectorAll('[data-fbg]').forEach(function(x){ AV_IO.observe(x); }); }); }); }).observe(document.body, { childList: true, subtree: true }); document.querySelectorAll('[data-fbg]').forEach(function(x){ AV_IO.observe(x); }); }; if (document.body) avIni(); else document.addEventListener('DOMContentLoaded', avIni); }
 function avatarHtml(email, nome, tam){
-  var f = estado.fotos && estado.fotos[email];
-  return '<span class="av '+(tam||'')+'" data-av="'+esc(email)+'" data-ini="'+esc(iniciais(nomeDoEmail(email)||nome))+'"'+(f?' style="background-image:url(\''+esc(f)+'\')"':'')+'>'+(f?'':esc(iniciais(nomeDoEmail(email)||nome)))+'</span>';
+  var f = estado.fotos && estado.fotos[email], ini = esc(iniciais(nomeDoEmail(email)||nome));
+  if (f && AV_IO) return '<span class="av '+(tam||'')+'" data-av="'+esc(email)+'" data-ini="'+ini+'" data-fbg="'+esc(f)+'">'+ini+'</span>';
+  return '<span class="av '+(tam||'')+'" data-av="'+esc(email)+'" data-ini="'+ini+'"'+(f?' style="background-image:url(\''+esc(f)+'\')"':'')+'>'+(f?'':ini)+'</span>';
 }
-function atualizarAvatares(){ document.querySelectorAll('[data-av]').forEach(function(el){ var f=estado.fotos&&estado.fotos[el.dataset.av]; if(f){ el.style.backgroundImage="url('"+f+"')"; el.textContent=''; } }); }
+function atualizarAvatares(){ document.querySelectorAll('[data-av]').forEach(function(el){ var f=estado.fotos&&estado.fotos[el.dataset.av]; if(!f) return; if(AV_IO){ if(el.style.backgroundImage) return; el.setAttribute('data-fbg', f); AV_IO.observe(el); } else { el.style.backgroundImage="url('"+f+"')"; el.textContent=''; } }); }
 var _montarAppUI3 = montarApp;
-montarApp = function(){ _montarAppUI3(); if(!estado.fotos){ estado.fotos={}; chamar('apiFotos', estado.token).then(function(r){ estado.fotos=r||{}; atualizarAvatares(); }).catch(function(){}); } };
+montarApp = function(){ _montarAppUI3(); if(!estado.fotos){ estado.fotos={}; chamar('apiFotos', estado.token).then(function(r){ /* 03/12/2026: usa a foto de 192 px do Slack em vez da de 512/1024 px (bolinhas de 32–48 px; bem mais leve) */ var p={}; Object.keys(r||{}).forEach(function(k){ var u=String(r[k]||''); p[k]=u.replace(/([_-])(512|1024|original)(\.(jpe?g|png|gif|webp))?$/i, function(_, s, t, ext){ return s+'192'+(ext||''); }); }); estado.fotos=p; atualizarAvatares(); }).catch(function(){}); } };
 desenharSubnav = function(){
   var el=$('subnav'); if(!el) return;
   var subs=[['plan','Planejamento'],['trocas','Trocas'],['afast','Férias e Licenças'],['fer','Feriados'],['logs','Histórico de Alterações']];

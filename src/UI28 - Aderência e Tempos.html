@@ -71,12 +71,15 @@ function apSubnav() {
     var f = $('apFrame'), w = f && f.contentWindow; if (w && typeof w.activateTab === 'function' && w.__apPronto) w.activateTab(estado.apSub);
   }; });
 }
+/* 03/12/2026: busca um mês da Aderência compactado (gzip) e descompacta no navegador; sem suporte, usa a chamada antiga */
+function apUnz(s) { if (typeof s !== 'string' || s.indexOf('z1:') !== 0) return Promise.resolve(s); var b = atob(s.slice(3)), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(JSON.parse); }
+function apBuscarMes(m) { if (typeof DecompressionStream === 'function' && typeof Blob !== 'undefined' && Blob.prototype.stream) return chamar('apiAderenciaZ', estado.token, m + '-01', apFimMes(m)).then(apUnz); return chamar('apiAderencia', estado.token, m + '-01', apFimMes(m)); }
 function apCarregar() {
   var area = $('apArea'); if (!area) return;
   if (estado.apDados) { apMontar(); apChecarNovos(true); return; }
   area.innerHTML = '<div class="carregando"><div class="giro"></div> Carregando os dados da Twilio e as escalas do painel…</div>';
   var meses = apMeses();
-  Promise.all(meses.map(function (m) { return chamar('apiAderencia', estado.token, m + '-01', apFimMes(m)); })).then(function (lista) {
+  /* 03/12/2026: um mês de cada vez e compactado (antes: todos juntos, ~1 MB cada, o que estourava o cache do servidor) */ meses.reduce(function (p, m) { return p.then(function (acc) { return apBuscarMes(m).then(function (r) { acc.push(r); return acc; }); }); }, Promise.resolve([])).then(function (lista) {
     var D = { pessoas: [], dias: {}, tw: {}, fer: [], ultimo: '' }, vistos = {};
     lista.forEach(function (x) {
       (x.pessoas || []).forEach(function (p) { if (!vistos[p.e]) { vistos[p.e] = 1; D.pessoas.push(p); } });

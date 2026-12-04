@@ -542,10 +542,10 @@ function telaOperacional(){
 function opSomaMes(m, n){ var p=m.split('-'), d=new Date(+p[0], +p[1]-1+n, 1); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2); }
 function opAss(p){ return /Ass[íi]ncrono/i.test(p.g); }
 function opFiltrar(r){ var f=estado.opFil||{}; return r.pessoas.filter(function(p){ if(f.coord && p.coord!==f.coord) return false; if(f.at==='H' && opAss(p)) return false; if(f.at==='A' && !opAss(p)) return false; if(f.q && (p.nome+' '+p.email).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').indexOf(f.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))<0) return false; return true; }); }
-function opStats(r, ps){ return r.dias.map(function(d,i){ var o={data:d.data, feriado:d.feriado, trab:0, H:0, A:0, folga:0, V:0, L:0, ent:{}};
-  ps.forEach(function(p){ var c=p.s.charAt(i); if(c==='T'){ o.trab++; if(opAss(p)) o.A++; else o.H++; var e=(p.h[i]||'').split('-')[0]; if(e) o.ent[e]=(o.ent[e]||0)+1; } else if(c==='V') o.V++; else if(c==='L') o.L++; else o.folga++; }); return o; }); }
+function opStats(r, ps){ return r.dias.map(function(d,i){ var o={data:d.data, feriado:d.feriado, trab:0, H:0, A:0, folga:0, V:0, L:0, O:0, ent:{}};
+  ps.forEach(function(p){ var c=p.s.charAt(i); if(c==='T'){ o.trab++; if(opAss(p)) o.A++; else o.H++; var e=(p.h[i]||'').split('-')[0]; if(e) o.ent[e]=(o.ent[e]||0)+1; } else if(c==='V') o.V++; else if(c==='L') o.L++; else if(c==='O') o.O++; /* 04/12/2026: onboarding não é escalado nem folga */ else if(c==='X') {} /* desligado: não conta */ else o.folga++; }); return o; }); }
 function opSemOperacao(r, i){ return !r.pessoas.some(function(p){ return p.s.charAt(i)==='T'; }); } // ninguém do Customer trabalha (independe do filtro)
-function opPls(o){ return (o.folga?'<span class="op-pl F">'+o.folga+' folga'+(o.folga===1?'':'s')+'</span>':'')+(o.V?'<span class="op-pl V">'+o.V+' férias</span>':'')+(o.L?'<span class="op-pl L">'+o.L+' licença'+(o.L===1?'':'s')+'</span>':''); }
+function opPls(o){ return (o.folga?'<span class="op-pl F">'+o.folga+' folga'+(o.folga===1?'':'s')+'</span>':'')+(o.V?'<span class="op-pl V">'+o.V+' férias</span>':'')+(o.L?'<span class="op-pl L">'+o.L+' licença'+(o.L===1?'':'s')+'</span>':'')+(o.O?'<span class="op-pl O">'+o.O+' em onboarding</span>':''); }
 function opBarra(o){ return '<div class="op-barra" title="0800 e chat: '+o.H+' · Assíncrono: '+o.A+'">'+(o.trab?'<i style="width:'+(o.H/o.trab*100)+'%;background:'+OP_COR.H+'"></i><i style="width:'+(o.A/o.trab*100)+'%;background:'+OP_COR.A+'"></i>':'')+'</div>'; }
 function desenharOperacional(){
   var r=estado.opDados, m=estado.opModo||'mes', f=estado.opFil||(estado.opFil={}), ps=opFiltrar(r), st=opStats(r, ps);
@@ -587,7 +587,7 @@ function desenharOperacional(){
     var grupos={}; ps.forEach(function(p){ (grupos[p.coord]=grupos[p.coord]||[]).push(p); });
     var cel=function(p,d){ var i=idx[d]; if(i===undefined) return '<span class="op-c X">—</span>'; var c=p.s.charAt(i);
       if(c==='T') return '<span class="op-c '+(opAss(p)?'A':'H')+'">'+esc((p.h[i]||'Trabalha').replace('-',' às '))+'</span>';
-      return '<span class="op-c '+c+'">'+({F:'Folga',V:'Férias',L:'Licença',R:'Feriado'})[c]+'</span>'; };
+      return '<span class="op-c '+c+'">'+({F:'Folga',V:'Férias',L:'Licença',R:'Feriado',O:'Onboarding',X:'Desligado'})[c]+'</span>'; };
     corpo+='<div class="op-tab-w"><table class="op-tab"><thead><tr><th>Agente ('+ps.length+')</th>'+sw.map(function(d){ return '<th><b>'+SEM[new Date(d+'T12:00:00Z').getUTCDay()]+'</b>'+dBr(d).slice(0,5)+'</th>'; }).join('')+'</tr></thead><tbody>'+
       Object.keys(grupos).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); }).map(function(g){ return '<tr class="grp"><td colspan="8">'+esc(g)+' · '+grupos[g].length+' agente'+(grupos[g].length>1?'s':'')+'</td></tr>'+grupos[g].map(function(p){ return '<tr><td class="nm">'+avatarHtml(p.email, p.nome, '')+'<div><b>'+esc(p.nome)+'</b><small>'+(opAss(p)?'Assíncrono':'0800 e chat')+'</small></div></td>'+sw.map(function(d){ return '<td>'+cel(p,d)+'</td>'; }).join('')+'</tr>'; }).join(''); }).join('')+
       (ps.length?'':'<tr><td colspan="8"><div class="vazio-mini">Ninguém com esses filtros.</div></td></tr>')+'</tbody></table></div>';
@@ -769,10 +769,10 @@ html[data-tema="escuro"] .demora{background:#1e1a24;border-color:#3a3346}
 /* rede de segurança: se a tela continuar carregando depois de 25 s, oferece "Tentar de novo" */
 (function(){
   function vigiar(alvo){ var ep=(typeof EPOCA!=='undefined'?EPOCA:0);
-    setTimeout(function(){ if((typeof EPOCA!=='undefined'?EPOCA:0)!==ep) return; var el=alvo(); if(!el) return; var c=el.querySelector(':scope > .carregando'); if(!c) return;
+    setTimeout(function(){ if((typeof EPOCA!=='undefined'?EPOCA:0)!==ep) return; var el=alvo(); if(!el) return; var c=el.querySelector(':scope > .carregando'); if(!c) return; /* 03/12/2026: 1ª vez, tenta de novo sozinho (o projeto já está carregado e a 2ª chamada é rápida); o aviso só aparece se a 2ª também demorar */ if(!window.__vigAutoT || Date.now()-window.__vigAutoT > 60000){ window.__vigAutoT=Date.now(); if(estado.aba==='gestao' && typeof telaGestao==='function') telaGestao(); else telaJornada(); return; }
       c.outerHTML='<div class="demora" role="alert"><b>Está demorando mais que o normal</b><span>O servidor pode estar ocupado agora. Tente de novo em alguns segundos.</span><button class="btn" type="button" data-tentar>Tentar de novo</button></div>';
       var bt=el.querySelector('[data-tentar]'); if(bt) bt.onclick=function(){ if(estado.aba==='gestao' && typeof telaGestao==='function') telaGestao(); else telaJornada(); };
-    }, 25000); }
+    }, 15000); }
   var _carregando_v74=carregando; carregando=function(){ var r=_carregando_v74.apply(this, arguments); vigiar(function(){ return $('conteudo'); }); return r; };
   var _gCarregando_v74=gCarregando; gCarregando=function(){ var r=_gCarregando_v74.apply(this, arguments); vigiar(gc); return r; };
 })();
@@ -1116,7 +1116,7 @@ function afVigiar(semBuscar){
   if(el.innerHTML!==html){ el.innerHTML=html; }
   var bt=$('afVer'); if(bt) bt.onclick=function(){ estado.opModo='dia'; estado.vd={data:hoje, coord:'', frente:'', q:''}; estado.sub='dia'; var ab=$('abas') && $('abas').querySelector('[data-aba="gestao"]'); if(estado.aba!=='gestao' && ab) ab.click(); else telaGestao(); };
 }
-setInterval(function(){ try{ afVigiar(false); if($('afCard') && estado.afDia) afDesenhar(); }catch(e){} }, 30000);
+setInterval(function(){ if(document.hidden) return; /* 03/12/2026: pausa com a aba escondida */ try{ afVigiar(false); if($('afCard') && estado.afDia) afDesenhar(); }catch(e){} }, 30000); document.addEventListener('visibilitychange', function(){ if(!document.hidden && estado.token){ try{ afVigiar(false); }catch(e){} } });
 (function(){ var _mp=carregarPapeis; carregarPapeis=function(){ var p=_mp.apply(this, arguments); return Promise.resolve(p).then(function(){ afVigiar(false); }); }; })();
 </script>
 
@@ -1261,7 +1261,7 @@ afVigiar=function(semBuscar){
   var bt=$('afVer'); if(bt) bt.onclick=function(){ estado.afAba='agora'; afAbrirModal(estado.afHoje); };
 };
 /* atualização: modal aberto a cada 15 s; barra e faixa a cada 1 min */
-setInterval(function(){ try{ var r=estado.afModalR; if($('afModal') && r && !estado.afBuscandoM){ estado.afBuscandoM=true; chamar('apiAjustesFila', estado.token, r.data).then(function(x){ estado.afBuscandoM=false; afSincronizar(x); var t=$('afAtu'); if(t) t.textContent='Atualizado às '+afAgoraHM()+' · atualiza sozinho a cada 15 segundos.'; }).catch(function(){ estado.afBuscandoM=false; }); }
+setInterval(function(){ if(document.hidden) return; /* 03/12/2026: pausa com a aba escondida */ try{ var r=estado.afModalR; if($('afModal') && r && !estado.afBuscandoM){ estado.afBuscandoM=true; chamar('apiAjustesFila', estado.token, r.data).then(function(x){ estado.afBuscandoM=false; afSincronizar(x); var t=$('afAtu'); if(t) t.textContent='Atualizado às '+afAgoraHM()+' · atualiza sozinho a cada 15 segundos.'; }).catch(function(){ estado.afBuscandoM=false; }); }
   else if(!$('afModal')) estado.afModalR=null; }catch(e){} }, 15000);
 </script>
 
@@ -3419,3 +3419,10 @@ html[data-tema="escuro"] .falhou-tela .ic{background:#331b1e;color:#ffb3b3}
     }catch(x){} return r; };
 })();
 </script>
+
+<style>
+/* 04/12/2026: Visão do Mês — onboarding e desligado */
+.op-c.O,.op-pl.O{background:#E8F1FF;color:#2F5DA8}
+.op-c.X{background:transparent;color:#9a93a3;font-style:italic}
+html[data-tema="escuro"] .op-c.O,html[data-tema="escuro"] .op-pl.O{background:#1f2b40;color:#a9c4f0}
+</style>

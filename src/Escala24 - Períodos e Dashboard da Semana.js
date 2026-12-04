@@ -97,7 +97,7 @@ function atPerCompletar_(soEmails) {
 }
 /** No máximo a cada 10 minutos (sem acionador): roda o completar na abertura do Controle de Logados. */
 function atPerCompletarTalvez_() {
-  try { const c = CacheService.getScriptCache(); if (c.get('atPerComp')) return; c.put('atPerComp', '1', 600); atPerCompletar_(); } catch (e) { /* só manutenção */ }
+  try { const c = CacheService.getScriptCache(); if (c.get('atPerComp')) return; c.put('atPerComp', '1', 600); /* 03/12/2026: memória por chamada ligada durante a rotina (lia as mesmas abas ~70 vezes: 15 s → 3 s; mesma regra) */ const antM = (typeof MEMO_TODAS_ !== 'undefined') ? MEMO_TODAS_ : false; MEMO_TODAS_ = true; try { atPerCompletar_(); } finally { MEMO_TODAS_ = antM; } } catch (e) { /* só manutenção */ }
 }
 /** Gestão: lança o atestado por período (mesma regra de antes) e guarda o período escolhido, para mostrar início, fim e dias corridos. */
 function apiAtestadoPeriodo(token, ini, fim, email, status) {
@@ -113,8 +113,17 @@ function apiBatida(token, vis, quer) {
   try { out.apiNotificacoes = apiNotificacoes(token); } catch (e) { }
   try { out.apiPendencias = apiPendencias(token); } catch (e) { }
   if (quer.logados) { try { out.apiLogadosPendentes = apiLogadosPendentes(token); } catch (e) { } }
-  try { repEntTalvez_(); } catch (e) { } /* report de atrasos: gera o dia anterior uma vez por dia */
-  /* (módulo de RH não incluído nesta versão) máximo a cada 10 minutos */
+  try { repEntTalvez_(); } catch (e) { } /* report de atrasos: gera o dia anterior uma vez por dia */ try { espacoAlertaTalvez_(); } catch (e) { } /* 03/12/2026: alerta de espaço interno acima de 50% */
+  /* 03/12/2026: Planilha do RH desligada (não é mais usada) */
   try { hcTalvez_(); } catch (e) { } /* Headcount: confere a planilha no máximo a cada 10 minutos e espera a edição terminar */
   return out;
+}
+
+
+/* 03/12/2026 — alerta (uma vez por dia) quando o espaço interno do painel passa de 50% do limite de 500 KB */
+function espacoAlertaTalvez_() {
+  const c = CacheService.getScriptCache(), hoje = hojeIso_(); if (c.get('esp_chk_' + hoje)) return; c.put('esp_chk_' + hoje, '1', 21600);
+  const t = PropertiesService.getScriptProperties().getProperties(); let b = 0; Object.keys(t).forEach(function (k) { b += k.length + String(t[k]).length; }); const pct = Math.round(b / 5120);
+  if (pct < 50) return;
+  try { /* só para o administrador */ const dest = [{ dest: 'admin@exemplo.com', tipo: 'AVISO', titulo: 'Espaço Interno do Painel', msg: 'O espaço interno do painel está em ' + pct + '%. Vale conferir o que está ocupando espaço.', ref: '' }]; notificar_(dest); } catch (e) { }
 }

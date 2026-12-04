@@ -323,7 +323,7 @@ function apiCapacidadeBanco(token, forcar) {
   let bytes = 0; const todas = PropertiesService.getScriptProperties().getProperties(); Object.keys(todas).forEach(function (n) { bytes += n.length + String(todas[n]).length; });
   const r = { celulas: aloc, comDados: dados, limite: 10000000, abas: abas.slice(0, 5), nAbas: abas.length, propsBytes: bytes, propsLimite: 512000,
     limpeza: PropertiesService.getScriptProperties().getProperty('LIMPEZA_MES') || '', em: agoraIso_() };
-  try { c.put(k, JSON.stringify(r), 300); } catch (e) { /* sem cache */ }
+  try { c.put(k, JSON.stringify(r), 21600); /* 03/12/2026: 6 h (o cálculo leva ~20 s) */ } catch (e) { /* sem cache */ }
   return r;
 }
 

@@ -1,0 +1,77 @@
+/* =====================================================================
+ * Onboarding e desligamento nas visões (04/12/2026)
+ * - Dia de onboarding = todos os blocos de trabalho do dia marcados como onboarding (onb) na escala publicada.
+ *   Nesses dias a pessoa não está no atendimento: sai da Aderência e não conta como agente escalado
+ *   (Visão do Dia e Visão do Mês). Presença e Controle de Logados (chamadas internas) não mudam.
+ * - Visão do Mês respeita o desligamento, como a Visão do Dia: a partir da data de desligamento a pessoa não conta.
+ * Envoltórios: este arquivo é carregado por último, por fora dos envoltórios existentes.
+ * ===================================================================== */
+function diaOnb_(x) {
+  if (!x) return false;
+  if (x[4] === 'Onboarding') return true;
+  return blocosOnb_(x[3]);
+}
+function blocosOnb_(b) { return Array.isArray(b) && b.length > 0 && b.every(function (k) { return k && k[3] === 'onb'; }); }
+/** email -> { dia (número): true } com os dias de onboarding do mês, pela escala publicada. */
+function onbDoMes_(mes) {
+  const r = {};
+  tabela_('Escalas').linhas.forEach(function (l) {
+    if (l.mes !== mes) return;
+    let a = null; try { a = JSON.parse(l.atuacao_publicada || '{}'); } catch (e) { return; }
+    if (!a || !a.d) return;
+    const dias = String(l.dias_publicados || '');
+    Object.keys(a.d).forEach(function (d) { if (dias.charAt(+d - 1) === 'T' && diaOnb_(a.d[d])) (r[l.email] = r[l.email] || {})[+d] = true; });
+  });
+  return r;
+}
+
+(function () {
+  /* Visão do Dia: onboarding sai dos escalados (sit ONB) */
+  if (typeof apiVisaoDia === 'function') {
+    const _vd = apiVisaoDia;
+    apiVisaoDia = function (token, data, rascunho) {
+      const r = _vd.apply(this, arguments);
+      if (token === 'interno' || rascunho || !r || !r.itens) return r;
+      r.itens.forEach(function (o) { if (o.sit === 'T' && blocosOnb_(o.blocos)) { o.sit = 'ONB'; o.onb = true; } });
+      return r;
+    };
+  }
+  /* Visão do Mês: O = onboarding, X = desligado (a partir da data de desligamento) */
+  if (typeof apiVisaoMes === 'function') {
+    const _vm = apiVisaoMes;
+    apiVisaoMes = function (token, mes) {
+      const r = _vm.apply(this, arguments);
+      if (token === 'interno' || !r || !r.pessoas) return r;
+      const M = r.mes || mes, onb = onbDoMes_(M), pessoas = [];
+      r.pessoas.forEach(function (p) {
+        let s = String(p.s || '').split('');
+        const o = onb[p.email];
+        if (o) s = s.map(function (c, i) { return c === 'T' && o[i + 1] ? 'O' : c; });
+        let dl = ''; try { dl = String(desligDe_(p.email) || '').slice(0, 10); } catch (e) { dl = ''; }
+        if (dl) s = s.map(function (c, i) { return (M + '-' + ('0' + (i + 1)).slice(-2)) >= dl ? 'X' : c; });
+        const sj = s.join('');
+        if (sj && /^X+$/.test(sj)) return; /* desligado antes do mês: fora da lista */
+        pessoas.push(Object.assign({}, p, { s: sj }));
+      });
+      return Object.assign({}, r, { pessoas: pessoas });
+    };
+  }
+  /* Aderência: dias de onboarding entram como SEM (a tela já ignora SEM) */
+  if (typeof apiAderencia === 'function') {
+    const _ad = apiAderencia;
+    apiAderencia = function () {
+      const r = _ad.apply(this, arguments);
+      if (!r || !r.dias) return r;
+      const cache = {};
+      Object.keys(r.dias).forEach(function (em) {
+        const dd = r.dias[em] || {};
+        Object.keys(dd).forEach(function (data) {
+          const x = dd[data]; if (!x || x.s !== 'T') return;
+          const mes = data.slice(0, 7); if (!cache[mes]) cache[mes] = onbDoMes_(mes);
+          const o = cache[mes][em]; if (o && o[+data.slice(8)]) { x.s = 'SEM'; x.onb = true; }
+        });
+      });
+      return r;
+    };
+  }
+})();

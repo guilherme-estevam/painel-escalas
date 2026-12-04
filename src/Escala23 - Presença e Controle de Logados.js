@@ -696,7 +696,7 @@ function apiControleLogados(token, data) {
   atPerCompletarTalvez_(); /* 01/12/2026: atestados lançados antes da escala do mês ser publicada */
   const c = CacheService.getScriptCache(), k = 'lgDia2_' + data + (data === hojeIso_() ? '_' + agoraMinFort_() : ''); let r = null;
   try { const g = c.get(k); if (g) r = JSON.parse(g); } catch (e) { r = null; }
-  if (!r) { r = apiControleLogadosCalc_(token, data); try { const s = JSON.stringify(r); if (s.length < 95000) c.put(k, s, 60); } catch (e) { /* sem cache */ } }
+  if (!r) { /* 03/12/2026: memória por chamada durante o cálculo (só leitura; evita ler as mesmas abas várias vezes) */ const antM = (typeof MEMO_TODAS_ !== 'undefined') ? MEMO_TODAS_ : false; MEMO_TODAS_ = true; try { r = apiControleLogadosCalc_(token, data); } finally { MEMO_TODAS_ = antM; } try { const s = JSON.stringify(r); if (s.length < 95000) c.put(k, s, 60); } catch (e) { /* sem cache */ } }
   r.eu = nomeCurto_((ctx.pessoa && ctx.pessoa.nome) || ctx.email);
   return r;
 }
@@ -829,8 +829,13 @@ function encerrarSeTodosRecusaram_(t, l, rec) {
 /** Eventos da Twilio: o n8n grava todo dia, às 06:00, os dias que faltam (a partir de 01/11/2026), em abas TwilioTempos_AAAA-MM. */
 const ADER_INICIO = '2026-11-01', ADER_CTRL = 'TwilioDias';
 function aderMais_(d, n) { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
-function aderCacheLer_(k) { try { const c = CacheService.getScriptCache(), n = +(c.get(k + '_n') || 0); if (!n) return null; const ps = c.getAll(Array.from({ length: n }, function (_, i) { return k + '_' + i; })); let s = ''; for (let i = 0; i < n; i++) { const p = ps[k + '_' + i]; if (p === undefined || p === null) return null; s += p; } return JSON.parse(s); } catch (e) { return null; } }
-function aderCacheGravar_(k, o, seg) { try { const s = JSON.stringify(o), c = CacheService.getScriptCache(), T = 90000, m = {}; let n = 0; for (let i = 0; i < s.length; i += T) m[k + '_' + (n++)] = s.slice(i, i + T); if (n > 60) return; m[k + '_n'] = String(n); c.putAll(m, seg); } catch (e) { /* sem cache */ } }
+/* 03/12/2026: o resultado da Aderência vai compactado (gzip) para o cache e para a tela — 1 MB vira ~100–150 KB */
+function aderZ_(s) { return 'z1:' + Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(s, 'application/json')).getBytes()); }
+function aderUnz_(s) { return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(s.slice(3)), 'application/x-gzip')).getDataAsString('UTF-8'); }
+function aderCacheLer_(k) { try { const c = CacheService.getScriptCache(), n = +(c.get(k + '_n') || 0); if (!n) return null; const ps = c.getAll(Array.from({ length: n }, function (_, i) { return k + '_' + i; })); let s = ''; for (let i = 0; i < n; i++) { const p = ps[k + '_' + i]; if (p === undefined || p === null) return null; s += p; } if (s.indexOf('z1:') === 0) s = aderUnz_(s); return JSON.parse(s); } catch (e) { return null; } }
+function aderCacheGravar_(k, o, seg) { try { const s = aderZ_(JSON.stringify(o)), c = CacheService.getScriptCache(), T = 90000, m = {}; let n = 0; for (let i = 0; i < s.length; i += T) m[k + '_' + (n++)] = s.slice(i, i + T); if (n > 60) return; m[k + '_n'] = String(n); c.putAll(m, seg); } catch (e) { /* sem cache */ } }
+/** 03/12/2026: a mesma Aderência, já compactada para a tela (a tela descompacta no navegador). */
+function apiAderenciaZ(token, ini, fim) { return aderZ_(JSON.stringify(apiAderencia(token, ini, fim))); }
 /** Marca da carga da Twilio: muda sempre que o n8n grava um dia (o painel compara e se atualiza sozinho, sem F5). */
 function aderVersao_() {
   const c = CacheService.getScriptCache(), g = c.get('ader_versao'); if (g) return g;
@@ -888,7 +893,7 @@ function apiAderencia(token, ini, fim) {
   const out = { ini: ini, fim: fim, versao: versao, ultimo: carregados.filter(function (d) { return d <= ontem; }).sort().pop() || '', carregados: carregados,
     pessoas: pes.filter(function (p) { return dias[p.email]; }).map(function (p) { return { e: p.email, n: p.nome, c: p.coord || 'Sem Coordenação', cg: p.cargo || '' }; }),
     dias: dias, tw: tw, fer: feriadosEntre_(ini, fim, true).map(function (f) { return { d: f.data, n: f.nome }; }) };
-  aderCacheGravar_(ck, out, 600);
+  aderCacheGravar_(ck, out, 21600) /* 03/12/2026: 6 h — a versão da carga da Twilio na chave já invalida quando chega dado novo */;
   return out;
 }
 
@@ -932,3 +937,11 @@ function filaOkArquivarDoDia_() {
     if (c.get(k)) return; c.put(k, '1', 21600); arquivarFilaOkAntigos();
   } catch (e) { /* só manutenção */ }
 }
+
+
+/* 03/12/2026: Ajustes de Fila e Pendências com memória por chamada (cada aba lida uma vez por chamada; mesmos dados e regras) */
+(function () {
+  const lig = function (f, self, args) { const antM = (typeof MEMO_TODAS_ !== 'undefined') ? MEMO_TODAS_ : false; MEMO_TODAS_ = true; try { return f.apply(self, args); } finally { MEMO_TODAS_ = antM; } };
+  if (typeof apiAjustesFila === 'function') { const _af = apiAjustesFila; apiAjustesFila = function () { return lig(_af, this, arguments); }; }
+  if (typeof apiPendencias === 'function') { const _pd = apiPendencias; apiPendencias = function () { /* a manutenção das trocas grava: roda antes, sem memória */ try { expirarTrocasDeVezEmQuando_(); } catch (e) { } return lig(_pd, this, arguments); }; }
+})();

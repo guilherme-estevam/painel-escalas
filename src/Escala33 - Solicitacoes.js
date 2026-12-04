@@ -544,8 +544,8 @@ function apiSolicitacaoDecidir(token, id, aprovar, obs, ajustes) {
     r.previa.forEach(function (p) {
       if (!p.dias.length) return; const linhas = p.dias.map(function (x) { return x.data + ': ' + x.depois; });
       /* o agente só é avisado aqui, na aprovação final do WFM, com o nome de quem aprovou */
-      av.push({ dest: p.email, tipo: 'ESCALA_ALTERADA', titulo: 'Sua escala mudou', msg: 'Sua escala mudou (ajuste aprovado por ' + nomeEu + ', do WFM). ' + linhas.join(' · ') + '. Nos outros dias, nada muda. Confira em Minha Escala.', ref: l.mes });
-      solEmail_(p.email, 'Sua escala mudou', 'Sua escala mudou. O ajuste foi aprovado por <b>' + escHtml_(nomeEu) + '</b>, do WFM.<br><br>' + p.dias.map(function (x) { return '• <b>' + x.data + ':</b> ' + escHtml_(x.depois); }).join('<br>') + '<br><br>Nos outros dias, nada muda. Confira em Minha Escala.');
+      av.push({ dest: p.email, tipo: 'ESCALA_ALTERADA', titulo: 'Sua escala mudou', msg: 'Sua escala mudou (ajuste aprovado por ' + nomeEu + '). ' + linhas.join(' · ') + '. Nos outros dias, nada muda. Confira em Minha Escala.', ref: l.mes });
+      solEmail_(p.email, 'Sua escala mudou', 'Sua escala mudou. O ajuste foi aprovado por <b>' + escHtml_(nomeEu) + '</b>.<br><br>' + p.dias.map(function (x) { return '• <b>' + x.data + ':</b> ' + escHtml_(x.depois); }).join('<br>') + '<br><br>Nos outros dias, nada muda. Confira em Minha Escala.');
     });
     solAvisos_(av);
     solEmail_(l.criada_por, 'Sua solicitação foi aprovada', escHtml_(nomeEu) + ' aprovou a solicitação <b>' + escHtml_(SOL_TIPOS[l.tipo]) + '</b> — ' + escHtml_(r.resumo) + '. A escala já foi atualizada.');
@@ -707,3 +707,7 @@ function solCalcularVirada_(tipo, D, naDecisao) {
   var previa = Object.keys(prev).map(function (e) { return { email: e, nome: nome(e), dias: prev[e], atuacao: '' }; });
   return { erros: erros, porMes: erros.length ? {} : porMes, previa: erros.length ? [] : previa, resumo: resumo, mes: dA.slice(0, 7) };
 }
+
+
+/** 03/12/2026: as mesmas Solicitações, compactadas (gzip) para a tela — ~465 KB viram ~30–80 KB. A tela descompacta no navegador. */
+function apiSolicitacoesZ(token) { return aderZ_(JSON.stringify(apiSolicitacoes(token))); }

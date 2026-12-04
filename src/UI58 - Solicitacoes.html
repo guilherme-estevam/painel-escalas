@@ -486,7 +486,7 @@ function solAviso() {
 function telaSolicitacoes(manter) {
   if (!manter) gCarregando();
   estado.solF = estado.solF || { grupo: 'ABERTAS', tipo: '', pri: '', q: '' }; if (estado.solF.grupo === 'FECHADAS') estado.solF.grupo = 'CANCELADA'; if (estado.solF.grupo === 'EXPIRADA') estado.solF.grupo = 'ABERTAS';
-  return chamar('apiSolicitacoes', estado.token).then(function (r) { estado.sol = r; solPendAplicar(r.minhas || { n: 0 }); solDesenhar(); return r; })
+  /* 03/12/2026: vem compactada (gzip) e o navegador descompacta; sem suporte, usa a chamada antiga */ return (typeof DecompressionStream === 'function' && typeof Blob !== 'undefined' && Blob.prototype.stream ? chamar('apiSolicitacoesZ', estado.token).then(function (s) { if (typeof s !== 'string' || s.indexOf('z1:') !== 0) return s; var b = atob(s.slice(3)), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(JSON.parse); }) : chamar('apiSolicitacoes', estado.token)).then(function (r) { estado.sol = r; solPendAplicar(r.minhas || { n: 0 }); solDesenhar(); return r; })
     .catch(function (e) { gc().innerHTML = '<div class="sol-vazio">' + solSvg('<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>') + '<b>Não foi possível carregar as solicitações</b><span>' + esc(e && e.message || e) + '</span></div>'; });
 }
 function solFiltro(s, F) {

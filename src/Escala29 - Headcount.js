@@ -120,12 +120,11 @@ function hcConferir_(forcar) {
 }
 /** Chamado pelo movimento do painel: no máximo uma conferência a cada 2 minutos. Erro de leitura fica registrado para a tela. */
 function hcTalvez_() {
-  const cache = CacheService.getScriptCache(); if (cache.get('hc_chk')) return;
-  const lock = LockService.getScriptLock(); if (!lock.tryLock(100)) return;
-  try {
-    if (cache.get('hc_chk')) return; cache.put('hc_chk', '1', 120);
-    try { hcConferir_(false); } catch (e) { PropertiesService.getScriptProperties().setProperties({ hc_erro: String((e && e.message) || e).slice(0, 300), hc_conferido_em: agoraIso_() }); }
-  } finally { lock.releaseLock(); }
+  /* 03/12/2026: sem a trava geral do painel (não segura as outras telas); marcação própria no cache evita rodar duas vezes ao mesmo tempo */
+  const cache = CacheService.getScriptCache();
+  if (cache.get('hc_chk') || cache.get('hc_run')) return;
+  cache.put('hc_chk', '1', 600); cache.put('hc_run', '1', 300);
+  try { hcConferir_(false); } finally { cache.remove('hc_run'); }
 }
 /** Gestão: dados do Headcount (da cópia interna). */
 function apiHeadcount(token) {
