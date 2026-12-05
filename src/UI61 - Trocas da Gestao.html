@@ -1,0 +1,75 @@
+<script>
+/* ===================== Trocas da gestão (05/12/2026) =====================
+   Para quem é da gestão: sem o prazo de 72 horas (vale até o turno começar), troca com qualquer pessoa da gestão
+   (outra coordenação e outro horário), quem cobre assume o dia inteiro do outro e aprovam o WFM ou a
+   gerência (na hora, se alguém do WFM participa da troca). Para os agentes, nada muda. */
+(function(){
+  var ges=function(){ return typeof ehGestao==='function' && ehGestao(); };
+
+  /* prazo: na gestão, basta o turno ainda não ter começado */
+  if(typeof prazoOk==='function'){ var _po=prazoOk; prazoOk=function(){ if(!ges()) return _po.apply(this, arguments); var s=PRAZO_TROCA_H; PRAZO_TROCA_H=0; try{ return _po.apply(this, arguments); } finally { PRAZO_TROCA_H=s; } }; }
+
+  /* regras para trocar */
+  var regrasGes=function(base){
+    var acha=function(t){ return (base||[]).filter(function(r){ return r.t===t; })[0]; };
+    return [
+      {ic:'relogio', t:'Sem prazo de 72 horas', p:'Na gestão, dá para pedir, aceitar e aprovar até o início do primeiro turno da troca, inclusive no mesmo dia. Se o turno começar sem decisão, a troca expira.', destaque:true},
+      {ic:'pessoas', t:'Gestão com gestão', p:'A troca é com outra pessoa da gestão, de qualquer coordenação e de qualquer horário.'},
+      {ic:'troca', t:'Quem cobre assume o dia inteiro', p:'No dia trocado, cada um fica com o dia do outro: horário, almoço e atuações planejadas.'},
+      acha('Na mesma semana') || {ic:'semana', t:'Na mesma semana', p:'O dia em que você folga e o dia em que passa a trabalhar ficam na mesma semana, de domingo a sábado.'},
+      {ic:'check', t:'As regras da escala continuam valendo', p:'Depois da troca, cada pessoa continua com 5 dias de trabalho e 2 folgas na semana e trabalha no máximo 2 domingos no mês. Não vale para dias de férias, licença ou com outra troca pendente.'},
+      {ic:'escudo', t:'Quem aprova', p:'O WFM ou a gerência. Se você ou o colega for do WFM, o aceite já aprova a troca. Quem participa da troca não aprova, e a coordenação não aprova trocas da gestão.'}
+    ];
+  };
+  if(typeof regrasTrocaHtml==='function'){ var _rh=regrasTrocaHtml; regrasTrocaHtml=function(){ if(!ges()) return _rh.apply(this, arguments); var s=REGRAS_TROCA; REGRAS_TROCA=regrasGes(s); try{ return _rh.apply(this, arguments); } finally { REGRAS_TROCA=s; } }; }
+
+  /* aviso de quando não há dia para trocar */
+  if(typeof toast==='function'){ var _to=toast; toast=function(m){ if(ges() && typeof m==='string') arguments[0]=m.replace(' Lembre: só dá para trocar dias que começam daqui a mais de 72 horas.', ' Lembre: só dá para trocar dias cujo turno ainda não começou.'); return _to.apply(this, arguments); }; }
+
+  /* textos do pedido e da Minha Jornada (os blocos são redesenhados a cada escolha, por isso o ajuste acompanha a tela) */
+  var ajustar=function(raiz){
+    if(!ges() || !raiz) return;
+    raiz.querySelectorAll('.ax48:not([data-ges])').forEach(function(a){ a.setAttribute('data-ges','1'); var b=a.querySelector('b'), s=a.querySelector('span:not(.ic)'); if(b && /72 horas/.test(b.textContent)) b.textContent='Sem prazo de 72 horas'; if(s && /72 horas/.test(s.textContent)) s.textContent='Na gestão, dá para pedir e aceitar até o início do primeiro turno da troca, inclusive no mesmo dia.'; });
+    raiz.querySelectorAll('.regra48:not([data-ges])').forEach(function(r){ r.setAttribute('data-ges','1'); r.textContent='Dias apagados no calendário: já passaram, são folga ou o turno já começou.'; });
+    raiz.querySelectorAll('.apto-info:not([data-ges])').forEach(function(a){ a.setAttribute('data-ges','1'); a.innerHTML=a.innerHTML.replace('colegas com a <b>mesma atuação</b> e o <b>mesmo horário</b> que você,', 'pessoas da gestão, de qualquer coordenação e horário,').replace(' Só aparece aqui quem pode mesmo trocar com você.', ' Quem cobre assume o seu dia inteiro: horário, almoço e atuações. Só aparece aqui quem pode mesmo trocar com você.'); });
+    raiz.querySelectorAll('.como > div:not([data-ges])').forEach(function(d){ d.setAttribute('data-ges','1'); if(/A coordenação confere as regras e aprova/.test(d.textContent)){ var n=d.querySelector('b'); d.innerHTML=(n?n.outerHTML:'')+'O WFM ou a gerência aprova. Se você ou quem aceitar for do WFM, o aceite já aprova. Só então a escala muda.'; } });
+    raiz.querySelectorAll('.secao-cab p:not([data-ges])').forEach(function(p){ if(/mesma atuação e do mesmo horário/.test(p.textContent)){ p.setAttribute('data-ges','1'); p.textContent='Troque um dia de trabalho por uma folga da mesma semana com outra pessoa da gestão, de qualquer coordenação e horário. Quem cobre assume o dia inteiro do outro.'; } });
+    raiz.querySelectorAll('.dica-cal').forEach(function(d){ if(/colega do mesmo horário/.test(d.textContent)) d.innerHTML='Quer trocar? <b>Clique num dia de trabalho</b> no calendário para trocar com outra pessoa da gestão.'; });
+    raiz.querySelectorAll('.tq > p.sub:not([data-ges])').forEach(function(p){ if(/mesma atuação e o mesmo horário/.test(p.textContent)){ p.setAttribute('data-ges','1'); p.textContent='Você folga neste dia e trabalha numa folga da mesma semana. Outra pessoa da gestão cobre o seu dia inteiro.'; } });
+  };
+  var vigiar=function(){ ['modais','conteudo'].forEach(function(id){ var el=document.getElementById(id); if(!el || el.__gesOb) return; el.__gesOb=new MutationObserver(function(){ ajustar(el); }); el.__gesOb.observe(el,{childList:true, subtree:true}); ajustar(el); }); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', vigiar); else vigiar();
+
+  /* prévia: regras desta troca, com as regras da gestão */
+  if(typeof htmlPrevia==='function'){ var _hp=htmlPrevia; htmlPrevia=function(pv){
+    if(!pv || !pv.info || !pv.info.gestao) return _hp.apply(this, arguments);
+    var i=pv.info, sem=Object.assign({}, pv); delete sem.info; var h=_hp.call(this, sem);
+    var erros=(pv.motivos||[]).join(' '), it=[];
+    var item=function(st, t, d){ return '<div class="rgk-i"><span class="s '+st+'" aria-hidden="true">'+(st==='ok'?'✓':st==='x'?'✕':'i')+'</span><div><b>'+t+'</b><span>'+d+'</span></div></div>'; };
+    it.push(item(/mesmo perfil/.test(erros)?'x':'ok','Gestão com gestão', pv.aberta ? 'Qualquer pessoa da gestão que possa cobrir, de qualquer coordenação e horário.' : 'Você trabalha das '+esc(i.horario)+(i.colegaHorario && i.colegaHorario!==i.horario ? ' e o colega das '+esc(i.colegaHorario) : '')+'. Cada um assume o dia inteiro do outro.'));
+    var semOk=!/dia\(s\) de trabalho/.test(erros);
+    it.push(item(semOk?'ok':'x','5 dias de trabalho e 2 folgas na semana', semOk ? 'A semana continua certa para '+(pv.aberta?'você':'os dois')+'.' : 'A troca deixaria uma semana fora da regra.'));
+    var domOk=!/domingos de trabalho|domingo de folga/.test(erros);
+    var doms=(i.domingos||[]).filter(function(x){ return x.antes!==undefined; }).map(function(x){ return esc(x.nome)+': '+(x.antes===x.depois?x.antes:x.antes+' → '+x.depois)+' de 2'; }).join(' · ');
+    it.push(item(domOk?'ok':'x','Domingos de trabalho no mês (máximo 2)', (doms||'')+(domOk?'':' · a troca passaria do limite ou deixaria alguém sem domingo de folga')));
+    var prOk=!/turno já começou/.test(erros);
+    it.push(item(prOk?'ok':'x','Prazo', 'Até o início do primeiro turno da troca'+(i.prazoPedido?' ('+esc(i.prazoPedido)+')':'')+'. Não há prazo de 72 horas na gestão.'));
+    it.push(item('i','Quem aprova', esc(i.aprovadores)+'.'));
+    return h+'<div class="rgk" role="region" aria-label="Regras desta troca"><h5>Regras desta troca</h5><div class="rgk-l">'+it.join('')+'</div></div>';
+  }; }
+
+  /* Minhas trocas: andamento da troca da gestão */
+  if(typeof acompTroca==='function'){ var _ac=acompTroca; acompTroca=function(t, eu){
+    var a=t&&t.acomp; if(!a || !a.gestao) return _ac.apply(this, arguments);
+    var ch=[], ok=function(x){ return '<span class="e ok">✓ '+x+'</span>'; }, esp=function(x){ return '<span class="e esp">⏳ '+x+'</span>'; };
+    ch.push(ok('Pedido feito'));
+    if(t.status==='ABERTA') ch.push(esp('Esperando alguém da gestão aceitar'));
+    else if(t.status==='AGUARDANDO_COLEGA') ch.push(esp(t.colega===eu?'Esperando a sua resposta':'Esperando '+esc(primeiro(t.nomeColega))+' aceitar'));
+    else ch.push(ok(t.colega===eu ? 'Você aceitou' : esc(primeiro(t.nomeColega))+' aceitou'));
+    if(a.ph && t.status!=='AGUARDANDO_GESTAO') ch.push('<span class="e">O aceite já aprova: '+esc(a.ph)+' é do WFM</span>');
+    else ch.push(esp('Falta o WFM ou a gerência ('+esc((a.gerente&&a.gerente.nome)||'')+') aprovar'));
+    var prazo = t.status==='AGUARDANDO_GESTAO' ? 'Dá para aprovar até '+a.prazoAprov+' (início do primeiro turno).' : 'Dá para aceitar até '+a.prazoAceite+' (início do primeiro turno).';
+    return '<div class="acp" aria-label="Andamento da troca">'+ch.join('<span class="seta" aria-hidden="true">›</span>')+'</div><div class="acp-p">'+prazo+' Sem decisão até lá, a troca expira.</div>';
+  }; }
+})();
+</script>

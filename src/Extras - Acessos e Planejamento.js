@@ -103,7 +103,8 @@ function expirarTrocasBase_() {
       if (l.data_solicitante < hoje || l.data_colega < hoje) motivo = 'as datas da troca já passaram';
       else {
         let lim = Infinity; try { lim = l.status === 'AGUARDANDO_GESTAO' ? prazoGestaoMs_(l) : prazoAceiteMs_(l); } catch (e) { lim = Infinity; }
-        if (agora > lim) motivo = l.status === 'AGUARDANDO_GESTAO' ? 'a coordenação não aprovou até ' + TROCA_PRAZO_GESTAO_H + ' horas antes do primeiro turno' : (l.colega ? 'o colega não aceitou' : 'ninguém aceitou') + ' até ' + TROCA_PRAZO_H + ' horas antes do primeiro turno';
+        if (agora > lim && trocaDaGestao_(l)) motivo = l.status === 'AGUARDANDO_GESTAO' ? 'ninguém do WFM ou da gerência aprovou antes do primeiro turno da troca começar' : (l.colega ? 'o colega não aceitou' : 'ninguém aceitou') + ' antes do primeiro turno da troca começar'; /* 05/12/2026 */
+        else if (agora > lim) motivo = l.status === 'AGUARDANDO_GESTAO' ? 'a coordenação não aprovou até ' + TROCA_PRAZO_GESTAO_H + ' horas antes do primeiro turno' : (l.colega ? 'o colega não aceitou' : 'ninguém aceitou') + ' até ' + TROCA_PRAZO_H + ' horas antes do primeiro turno';
       }
       if (!motivo) return;
       const antes = l.status; atualizarLinha_(t, l, { status: 'EXPIRADA', resultado_validacao: 'Expirou: ' + motivo, atualizado_em: agoraIso_() });
@@ -152,7 +153,7 @@ function apiTrocaCriar(token, dFolga, dTrab, colega, motivo) {
     appendLinhas_('Trocas', [{ troca_id: id, mes: c.mes, solicitante: ctx.email, colega: '', data_solicitante: dFolga, data_colega: dTrab, status: 'ABERTA', motivo: String(motivo || '').slice(0, 200), criada_em: agora, resultado_validacao: 'OK na abertura', atualizado_em: agora }]);
     log_(ctx.email, 'TROCA_ABERTA', 'Troca', id, '', null, { folga: dFolga, trabalha: dTrab }, motivo, id);
 
-    notificar_(compat.map(function (e) { return { dest: e, tipo: 'TROCA_ABERTA', titulo: 'Pedido de troca aberto: você pode cobrir', msg: nome + ' quer folgar em ' + dBr_(dFolga) + '. Se você aceitar, trabalha em ' + dBr_(dFolga) + ' ' + horarioFrentesTxt_(ctx.email, dFolga) + ' e folga em ' + dBr_(dTrab) + '. O pedido foi para ' + compat.length + ' pessoa' + (compat.length > 1 ? 's' : '') + ' com a mesma atuação: a primeira que aceitar fica com a troca, que depois passa pela coordenação. Para aceitar, abra Minha escala.', ref: id }; }));
+    notificar_(compat.map(function (e) { return { dest: e, tipo: 'TROCA_ABERTA', titulo: 'Pedido de troca aberto: você pode cobrir', msg: nome + ' quer folgar em ' + dBr_(dFolga) + '. Se você aceitar, trabalha em ' + dBr_(dFolga) + ' ' + horarioFrentesTxt_(ctx.email, dFolga) + ' e folga em ' + dBr_(dTrab) + '. O pedido foi para ' + compat.length + ' pessoa' + (compat.length > 1 ? 's' : '') + (ctx.perfil === 'GESTAO' ? ' da gestão: a primeira que aceitar fica com a troca e assume o dia inteiro (horário, almoço e atuações). ' + (ehSuperadmin_(ctx.email) ? 'Como ' + nome + ' é do WFM, o aceite já aprova a troca.' : 'Se quem aceitar for do WFM, a troca já é aprovada; senão, o WFM aprova.') : ' com a mesma atuação: a primeira que aceitar fica com a troca, que depois passa pela coordenação.') + ' Para aceitar, abra Minha escala.', ref: id }; }));
     return { ok: true, id: id, compativeis: compat.length };
   } finally { lock.releaseLock(); }
 }
@@ -194,6 +195,13 @@ function apiTrocaAceitarOferta(token, id) {
     const agora = agoraIso_(); const nome = nomeCurto_(ctx.pessoa.nome); const datas = datasTroca_(l);
     atualizarLinha_(t, l, { colega: ctx.email, status: 'AGUARDANDO_GESTAO', aceite_em: agora, resultado_validacao: 'OK no aceite', atualizado_em: agora });
     log_(ctx.email, 'TROCA_ACEITA', 'Troca', id, l.solicitante, { status: 'ABERTA', colega: '' }, { status: 'AGUARDANDO_GESTAO', colega: ctx.email }, '', id);
+    const auto = trocaAprovarNoAceite_(l); if (auto) return auto.ok ? { ok: true, auto: true } : { ok: false, msg: auto.msg }; /* 05/12/2026: gestão com WFM na troca */
+    if (trocaDaGestao_(l)) { /* 05/12/2026: troca da gestão: dia inteiro do colega e aprovação do WFM */
+      notificar_([{ dest: l.solicitante, tipo: 'TROCA_ACEITA', titulo: 'Alguém aceitou sua troca', msg: nome + ' aceitou cobrir sua troca (' + datas + '). Em ' + dBr_(l.data_colega) + ' você assume o dia de ' + nome + ': ' + horarioTxt_(ctx.email, l.data_colega) + '. Agora falta a aprovação do WFM.', ref: id },
+        { dest: 'GESTAO', tipo: 'TROCA_APROVACAO', titulo: 'Troca aguardando aprovação', msg: nomeCurto_(pv.pessoas[0].nome) + ' e ' + nome + ' (' + datas + ').', ref: id }]);
+      enviarEmail_(l.solicitante, 'Sua troca de escala foi aceita', nome + ' aceitou sua troca de escala (' + datas + '). Agora falta a aprovação do WFM.');
+      return { ok: true };
+    }
     notificar_([{ dest: l.solicitante, tipo: 'TROCA_ACEITA', titulo: 'Alguém aceitou sua troca', msg: nome + ' aceitou cobrir sua troca (' + datas + '). Em ' + dBr_(l.data_colega) + ' você cobre o turno de ' + nome + ', no mesmo horário que o seu: ' + horarioTxt_(ctx.email, l.data_colega) + '. Agora falta a aprovação da coordenação.', ref: id },
       { dest: 'GESTAO', tipo: 'TROCA_APROVACAO', titulo: 'Troca aguardando aprovação', msg: nomeCurto_(pv.pessoas[0].nome) + ' e ' + nome + ' (' + datas + ').', ref: id }]);
     enviarEmail_(l.solicitante, 'Sua troca de escala foi aceita', nome + ' aceitou sua troca de escala (' + datas + '). Agora falta a aprovação da coordenação.');

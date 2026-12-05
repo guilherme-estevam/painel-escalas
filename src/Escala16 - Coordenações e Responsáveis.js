@@ -34,6 +34,7 @@ function txtAprovadores_(l, rt, nomes) {
   rt = rt || responsaveisTime_();
   if (!nomes) { nomes = {}; pessoasEscala_().forEach(function (x) { nomes[x.email] = x.nome; }); }
   const a = aprovacaoTroca_(l, rt), pn = function (e) { return nomeCurto_(nomes[e] || e).split(' ')[0]; };
+  if (a.gestao) return 'Troca da gestão: aprovam o WFM ou a gerência (' + pn(GERENTE_TROCAS) + '). A coordenação não aprova. Quem participa da troca não aprova.'; /* 05/12/2026 */
   const partes = a.nec.map(function (c) {
     const quem = [l.solicitante, l.colega].filter(function (p) { return p && rt[p] && rt[p].resp === c; }).map(pn);
     return pn(c) + ' (coordenação de ' + quem.join(' e ') + ')' + (a.ap[c] ? ' ✓ já aprovou' : a.cobertos.indexOf(c) >= 0 ? ' ✓ ' + pn(SUBSTITUTA_TROCAS) + ' aprovou no lugar' : a.ausentes.indexOf(c) >= 0 ? ' — de férias ou licença (' + pn(SUBSTITUTA_TROCAS) + ' pode aprovar no lugar)' : ' — falta aprovar');
@@ -48,6 +49,7 @@ function expandirAprovacao_(lista) {
   lista.forEach(function (n) {
     const l = n.dest === 'GESTAO' && n.tipo === 'TROCA_APROVACAO' ? trocas[n.ref] : null;
     if (!l) { out.push(n); return; }
+    if (trocaDaGestao_(l)) { avisoPhTroca_(l, n).forEach(function (x) { out.push(x); }); return; } /* 05/12/2026: troca da gestão: só o WFM é avisado */
     const a = aprovacaoTroca_(l, rt);
     const dests = a.faltam.concat(a.precisaGerente ? [GERENTE_TROCAS] : []).concat(a.ausentes.length ? [SUBSTITUTA_TROCAS] : []).filter(function (e, i, arr) { return arr.indexOf(e) === i && e !== l.solicitante && e !== l.colega; });
     dests.forEach(function (e) { out.push({ dest: e, tipo: n.tipo, titulo: n.titulo, msg: n.msg, ref: n.ref }); });

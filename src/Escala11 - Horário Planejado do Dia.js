@@ -16,7 +16,8 @@ function inicioMs_(data, hora) { return Utilities.parseDate(data + ' ' + (hora |
 
 /** Turno da troca que começa antes do prazo mínimo (ou null se os dois estiverem fora das 48 horas). */
 function prazoCedo_(solicitante, colega, dFolga, dTrab) {
-  const lim = Date.now() + TROCA_PRAZO_H * 3600 * 1000;
+  const ges = perfilTroca_(solicitante) === 'GESTAO'; /* 05/12/2026: troca da gestão: sem 72 horas, vale até o turno começar */
+  const lim = Date.now() + (ges ? 0 : TROCA_PRAZO_H * 3600 * 1000);
   const hA = horarioDia_(solicitante, dFolga), hB = colega ? horarioDia_(normalizar_(colega), dTrab) : null;
   // num pedido em aberto, o turno de quem vai cobrir é conferido colega por colega (colegasAptos_)
   const itens = [{ data: dFolga, ms: inicioMs_(dFolga, hA ? hA.i : '00:00'), hora: hA ? hA.i : '' }].concat(colega ? [{ data: dTrab, ms: inicioMs_(dTrab, hB ? hB.i : '00:00'), hora: hB ? hB.i : '' }] : []);
@@ -24,16 +25,19 @@ function prazoCedo_(solicitante, colega, dFolga, dTrab) {
   if (!cedo) return null;
   cedo.falta = Math.max(0, Math.floor((cedo.ms - Date.now()) / 3600000));
   cedo.txt = 'O turno de ' + dBr_(cedo.data) + (cedo.hora ? ' começa às ' + cedo.hora : ' começa nesse dia') + ' (faltam ' + cedo.falta + ' h)';
+  if (ges) { cedo.ges = true; cedo.txt = 'O turno de ' + dBr_(cedo.data) + (cedo.hora ? ' começou às ' + cedo.hora : ' já começou'); }
   return cedo;
 }
 /** Bloqueio ao pedir a troca. */
 function prazo48h_(solicitante, colega, dFolga, dTrab) {
   const c = prazoCedo_(solicitante, colega, dFolga, dTrab);
+  if (c && c.ges) return 'Não dá para trocar um dia cujo turno já começou. ' + c.txt + '. Escolha outros dias.';
   return c ? 'Só dá para pedir troca com pelo menos ' + TROCA_PRAZO_H + ' horas de antecedência do início do turno. ' + c.txt + '. Escolha dias mais à frente.' : '';
 }
 /** Bloqueio ao aceitar a troca (a coordenação tem até 24 horas antes do primeiro turno: Escala22). */
 function prazoAceite_(solicitante, colega, dFolga, dTrab) {
   const c = prazoCedo_(solicitante, colega, dFolga, dTrab);
+  if (c && c.ges) return 'Não dá mais para aceitar esta troca: o turno já começou. ' + c.txt + '.';
   return c ? 'Não dá mais para aceitar esta troca: ela precisa ser aceita até ' + TROCA_PRAZO_H + ' horas antes do início do turno. ' + c.txt + '.' : '';
 }
 

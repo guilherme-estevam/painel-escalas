@@ -17,6 +17,21 @@ function ehGerenteTrocas_(e) { return String(e || '').trim().toLowerCase() === G
 function ehSubstitutaTrocas_(e) { return String(e || '').trim().toLowerCase() === SUBSTITUTA_TROCAS; }
 /** Aprovação que vale sozinha: gerente ou WFM (acesso total). */
 function aprovaSozinho_(e) { return ehGerenteTrocas_(e) || ehSuperadmin_(e); }
+/* 05/12/2026 — trocas da gestão: gestão troca com gestão (outra coordenação e outro horário valem), sem o prazo de 72/24 horas
+ * (vale até o primeiro turno da troca começar). Aprovam só a gerência ou o WFM; se alguém do WFM
+ * participa da troca, o aceite já aprova. Os avisos vão só para o WFM (e para quem recebe o pedido). */
+function perfilTroca_(email) {
+  if (!email) return '';
+  const m = MEMO_.__perfTroca || (MEMO_.__perfTroca = (function () { const o = {}; pessoasEscala_().forEach(function (p) { o[p.email] = p.perfil; }); return o; })());
+  return m[email] || '';
+}
+function trocaDaGestao_(l) { return !!l && perfilTroca_(l.solicitante) === 'GESTAO'; }
+/** Quem da troca é do WFM ('' se ninguém). */
+function phDaTroca_(l) { return [l.solicitante, l.colega].filter(function (e) { return e && ehSuperadmin_(e); })[0] || ''; }
+/** O mesmo aviso para cada pessoa do WFM, sem quem participa da troca. */
+function avisoPhTroca_(l, n) {
+  return solAprovadores_().filter(function (e, i, arr) { return e !== l.solicitante && e !== l.colega && arr.indexOf(e) === i; }).map(function (e) { return { dest: e, tipo: n.tipo, titulo: n.titulo, msg: n.msg, ref: n.ref }; });
+}
 /** Horário da pessoa no mês: o par entrada–saída que ela mais trabalha na escala publicada (sem escala, vale o cadastro). */
 var HOR_BASE_ = {};
 function horarioBase_(p, mes) {
@@ -42,8 +57,8 @@ function primeiroTurnoMs_(l) {
   const hA = horarioDia_(l.solicitante, dS), hB = l.colega ? horarioDia_(l.colega, dC) : hA;
   return Math.min(inicioMs_(dS, hA ? hA.i : '00:00'), inicioMs_(dC, hB ? hB.i : '00:00'));
 }
-function prazoAceiteMs_(l) { return primeiroTurnoMs_(l) - TROCA_PRAZO_H * 3600000; }
-function prazoGestaoMs_(l) { return primeiroTurnoMs_(l) - TROCA_PRAZO_GESTAO_H * 3600000; }
+function prazoAceiteMs_(l) { return primeiroTurnoMs_(l) - (trocaDaGestao_(l) ? 0 : TROCA_PRAZO_H * 3600000); }
+function prazoGestaoMs_(l) { return primeiroTurnoMs_(l) - (trocaDaGestao_(l) ? 0 : TROCA_PRAZO_GESTAO_H * 3600000); }
 
 /* ---------- quem aprova ---------- */
 var AFAST_HOJE_ = null, RT_EXEC_ = null;
@@ -64,6 +79,7 @@ function garantirColunaAprovacoes_() {
  * ausentes: coordenadores de férias ou licença hoje (o gerente é avisado)
  */
 function aprovacaoTroca_(l, rt) {
+  if (trocaDaGestao_(l)) { const a0 = aprovacoesDe_(l); return { nec: [], ap: a0, faltam: [], semCoord: [], ausentes: [], cobertos: [], precisaGerente: false, gerenteAprovou: !!a0[GERENTE_TROCAS], substAprovou: false, aprovadoSozinho: Object.keys(a0).some(aprovaSozinho_), gestao: true }; } /* 05/12/2026: troca da gestão: só gerência ou WFM */
   rt = rt || rtExec_();
   const nec = [], semCoord = [];
   [l.solicitante, l.colega].filter(Boolean).forEach(function (e) {
@@ -117,6 +133,7 @@ function acompTroca_(l, nomes) {
   if (['ABERTA', 'AGUARDANDO_COLEGA', 'AGUARDANDO_GESTAO'].indexOf(l.status) < 0) return null;
   try {
     const rt = RT_LEITURA_ || rtExec_(), a = aprovacaoTroca_(l, rt), pn = function (e) { return nomeCurto_(nomes[e] || e).split(' ')[0]; };
+    if (a.gestao) { const ph = phDaTroca_(l); return { gestao: true, ph: ph ? pn(ph) : '', gerente: { nome: pn(GERENTE_TROCAS), ok: a.gerenteAprovou, precisa: false, semCoord: [] }, coords: [], subst: { nome: '', precisa: false }, aberta: !l.colega, prazoAceite: quandoTxt_(prazoAceiteMs_(l)), prazoAprov: quandoTxt_(prazoGestaoMs_(l)) }; }
     const de = function (c) { return [l.solicitante, l.colega].filter(function (p) { return p && rt[p] && rt[p].resp === c; }).map(pn).join(' e '); };
     return { coords: a.nec.map(function (c) { const cob = a.cobertos.indexOf(c) >= 0; return { nome: pn(c), de: de(c), ok: !!a.ap[c] || cob, porSubst: cob ? pn(SUBSTITUTA_TROCAS) : '', em: a.ap[c] || '', ausente: a.ausentes.indexOf(c) >= 0 }; }),
       gerente: { nome: pn(GERENTE_TROCAS), ok: a.gerenteAprovou, precisa: a.precisaGerente, semCoord: a.semCoord.map(pn) },
@@ -144,6 +161,7 @@ function infoRegrasTroca_(email, colega, dFolga, dTrab, pv) {
   let prazoPedido = '', prazoAprov = '';
   try { prazoPedido = quandoTxt_(prazoAceiteMs_(l)); prazoAprov = quandoTxt_(prazoGestaoMs_(l)); } catch (e) { /* sem horário */ }
   const mesH = dFolga.slice(0, 7);
+  if (eu && eu.perfil === 'GESTAO') { const ph = phDaTroca_(l); return { gestao: true, ph: ph ? pn(ph) : '', phEu: ph === email, horario: txtHorarioCad_(eu, mesH), colegaHorario: col ? txtHorarioCad_(col, mesH) : '', mesmoHorario: true, prazoPedido: prazoPedido, prazoAprov: prazoAprov, aprovadores: ph ? 'Ninguém mais: como ' + (ph === email ? 'você é' : pn(ph) + ' é') + ' do WFM, o aceite já aprova a troca' : 'O WFM ou a gerência (' + pn(GERENTE_TROCAS) + ')', dois: false, domingos: (pv.pessoas || []).map(function (p) { return { nome: nomeCurto_(p.nome).split(' ')[0], antes: p.domTrabAntes, depois: p.domTrabDepois }; }) }; }
   return { horario: txtHorarioCad_(eu, mesH), colegaHorario: col ? txtHorarioCad_(col, mesH) : '', mesmoHorario: col ? mesmoHorarioCadastro_(eu, col, mesH) : true,
     prazoPedido: prazoPedido, prazoAprov: prazoAprov, aprovadores: txtAprov, dois: a.nec.length > 1,
     domingos: (pv.pessoas || []).map(function (p) { return { nome: nomeCurto_(p.nome).split(' ')[0], antes: p.domTrabAntes, depois: p.domTrabDepois }; }) };

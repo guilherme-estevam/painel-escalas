@@ -45,9 +45,9 @@ function frentesSlack_(h) {
 function quandoTxt_(ms) { const tz = Session.getScriptTimeZone(), d = new Date(ms); return diaSem_(Utilities.formatDate(d, tz, 'yyyy-MM-dd')) + ' às ' + Utilities.formatDate(d, tz, 'HH:mm'); }
 function dataHoraTxt_(iso) { return iso ? diaSem_(String(iso).slice(0, 10)) + ' às ' + String(iso).slice(11, 16) : ''; }
 /** Prazo para aceitar: TROCA_PRAZO_H (72) horas antes do turno que começa primeiro. */
-function prazoSlack_(itens) {
+function prazoSlack_(itens, ges) {
   const ms = itens.filter(function (x) { return x.h; }).map(function (x) { return inicioMs_(x.data, x.h.i); });
-  return ms.length ? quandoTxt_(Math.min.apply(null, ms) - TROCA_PRAZO_H * 3600000) : '';
+  return ms.length ? quandoTxt_(Math.min.apply(null, ms) - (ges ? 0 : TROCA_PRAZO_H * 3600000)) : '';
 }
 const SB = {
   cab: function (t) { return { type: 'header', text: { type: 'plain_text', text: t, emoji: true } }; },
@@ -65,6 +65,7 @@ function montarSlack_(n, l, nomes, qtdAvisados, rt) {
   const dF = l.data_solicitante, dT = l.data_colega, url = urlApp_(), pA = pNome_(nomes, A), nA = nNome_(nomes, A);
   const tipoTroca = ehH ? 'horário' : 'dia', datas = ehH ? diaSem_(dF) : diaSem_(dF) + ' ⇄ ' + diaSem_(dT);
   const motivo = l.motivo ? SB.txt('*Motivo de ' + pA + ':* “' + String(l.motivo).slice(0, 300) + '”') : null;
+  const ges = trocaDaGestao_(l), phT = ges ? phDaTroca_(l) : ''; /* 05/12/2026: troca da gestão */
   const bl = [], fim = function (texto, rotBotao) { if (url) bl.push(SB.botao(rotBotao, url)); return { texto: texto, blocos: bl.filter(Boolean) }; };
 
   if (n.tipo === 'TROCA_APROVACAO_PARCIAL') {
@@ -115,12 +116,12 @@ function montarSlack_(n, l, nomes, qtdAvisados, rt) {
       bl.push(SB.txt(aberta ? '*' + nA + '* pediu uma troca de dia e você pode cobrir.' : '*' + nA + '* quer trocar de dia com você.'));
       bl.push(SB.campos([lado_('Você passa a trabalhar', diaSem_(dF) + '  ·  *' + hTxt_(hA) + '*', frentesSlack_(hA)),
                          lado_('Você passa a folgar', diaSem_(dT), 'Seu turno das ' + hTxt_(hD) + ' fica com ' + pA)]));
-      bl.push(SB.nota('Mesmo horário que o seu: você cobre o turno de ' + pA + ' nesse dia, com as atuações que já estavam planejadas para esse turno. A semana continua com 5 dias de trabalho e 2 de folga.'));
-      const prazo = prazoSlack_([{ data: dF, h: hA }, { data: dT, h: hD }]);
+      bl.push(SB.nota(ges ? 'Você assume o dia inteiro de ' + pA + ': horário, almoço e atuações planejadas. A semana continua com 5 dias de trabalho e 2 de folga.' : 'Mesmo horário que o seu: você cobre o turno de ' + pA + ' nesse dia, com as atuações que já estavam planejadas para esse turno. A semana continua com 5 dias de trabalho e 2 de folga.'));
+      const prazo = prazoSlack_([{ data: dF, h: hA }, { data: dT, h: hD }], ges);
       if (motivo) bl.push(motivo);
       bl.push(SB.div());
       if (aberta) bl.push(SB.txt('O pedido foi para *' + qtdAvisados + ' pessoa' + (qtdAvisados > 1 ? 's' : '') + '*. Quem aceitar primeiro fica com a troca.'));
-      bl.push(SB.nota('⏰ Responda até *' + prazo + '* (' + TROCA_PRAZO_H + ' horas antes do primeiro turno da troca). Depois do seu aceite, a coordenação aprova até ' + TROCA_PRAZO_GESTAO_H + ' horas antes.'));
+      bl.push(SB.nota(ges ? '⏰ Responda até *' + prazo + '* (início do primeiro turno da troca). ' + (phT ? 'Como ' + pNome_(nomes, phT) + ' é do WFM, o aceite já aprova a troca.' : 'Se quem aceitar for do WFM, a troca já é aprovada; senão, o WFM aprova.') : '⏰ Responda até *' + prazo + '* (' + TROCA_PRAZO_H + ' horas antes do primeiro turno da troca). Depois do seu aceite, a coordenação aprova até ' + TROCA_PRAZO_GESTAO_H + ' horas antes.'));
       return fim(nA + (aberta ? ' pediu uma troca de dia que você pode cobrir: ' : ' quer trocar de dia com você: ') + 'você trabalha em ' + diaSem_(dF) + ' (' + hTxt_(hA) + ') e folga em ' + diaSem_(dT) + '.', 'Ver e responder no painel');
     }
     const hA = horarioDia_(A, dF), hD = horarioDia_(D, dF);
@@ -144,7 +145,7 @@ function montarSlack_(n, l, nomes, qtdAvisados, rt) {
       const hA = horarioDia_(A, dF), hB = horarioDia_(B, dT);
       bl.push(SB.campos([lado_(nA, 'Folga em ' + diaSem_(dF) + '\nTrabalha em ' + diaSem_(dT) + '  ·  *' + hTxt_(hB) + '*', frentesSlack_(hB)),
                          lado_(nB, 'Trabalha em ' + diaSem_(dF) + '  ·  *' + hTxt_(hA) + '*\nFolga em ' + diaSem_(dT), frentesSlack_(hA))]));
-      bl.push(SB.nota('Os dois têm o mesmo horário: cada um cobre o turno do outro, com as atuações que estavam planejadas para esse dia.'));
+      bl.push(SB.nota(ges ? 'Troca da gestão: cada um assume o dia inteiro do outro (horário, almoço e atuações).' : 'Os dois têm o mesmo horário: cada um cobre o turno do outro, com as atuações que estavam planejadas para esse dia.'));
     } else {
       const hA = horarioDia_(A, dF), hB = horarioDia_(B, dF);
       bl.push(SB.txt('*Dia:* ' + diaSem_(dF)));
@@ -160,11 +161,11 @@ function montarSlack_(n, l, nomes, qtdAvisados, rt) {
   const pB = pNome_(nomes, B), nB = nNome_(nomes, B), outro = D === A ? nB : nA;
   if (n.tipo === 'TROCA_ACEITA') {
     bl.push(SB.cab('🤝  Sua troca foi aceita'));
-    bl.push(SB.txt('*' + nB + '* aceitou sua troca de ' + tipoTroca + ' (' + datas + '). Agora falta a aprovação da coordenação.'));
+    bl.push(SB.txt('*' + nB + '* aceitou sua troca de ' + tipoTroca + ' (' + datas + '). Agora falta a aprovação ' + (ges ? 'do WFM.' : 'da coordenação.')));
     if (!ehH) { const hB = horarioDia_(B, dT); bl.push(SB.campos([lado_('Você vai folgar', diaSem_(dF), ''), lado_('Você vai trabalhar', diaSem_(dT) + '  ·  *' + hTxt_(hB) + '*', frentesSlack_(hB))])); }
     else { const hB = horarioDia_(B, dF); bl.push(SB.campos([lado_('Seu novo horário em ' + diaSem_(dF), '*' + hTxt_(hB) + '*', frentesSlack_(hB))])); }
-    bl.push(SB.nota('A escala só muda depois da aprovação. Você recebe outra mensagem quando a coordenação decidir.'));
-    return fim(nB + ' aceitou sua troca de ' + tipoTroca + ' (' + datas + '). Falta a aprovação da coordenação.', 'Acompanhar no painel');
+    bl.push(SB.nota('A escala só muda depois da aprovação. Você recebe outra mensagem quando ' + (ges ? 'o WFM' : 'a coordenação') + ' decidir.'));
+    return fim(nB + ' aceitou sua troca de ' + tipoTroca + ' (' + datas + '). Falta a aprovação ' + (ges ? 'do WFM.' : 'da coordenação.'), 'Acompanhar no painel');
   }
   if (n.tipo === 'TROCA_RECUSADA') {
     bl.push(SB.cab('↩️  Troca recusada'));
@@ -286,6 +287,7 @@ function idPlanilhaPainel() { const id = db_().getId(); Logger.log('ID da planil
 /** Rodapé do aviso de aprovação: por que a pessoa recebeu e quem precisa aprovar. */
 function notaAprovacaoSlack_(l, rt, D, nomes, times) {
   const a = aprovacaoTroca_(l, rt), pn = function (e) { return pNome_(nomes, e); };
+  if (a.gestao) return 'Você recebeu porque é do WFM. Troca da gestão: basta a sua aprovação (a gerência também pode aprovar). Prazo: até ' + quandoTxt_(prazoGestaoMs_(l)) + ' (início do primeiro turno da troca).'; /* 05/12/2026 */
   let por;
   if (ehSubstitutaTrocas_(D) && a.nec.indexOf(D) < 0) return 'Você recebeu porque ' + a.ausentes.map(pn).join(' e ') + ' está de férias ou licença. Como você substitui a coordenação nesse período, pode aprovar ou recusar no lugar. Prazo: até ' + quandoTxt_(prazoGestaoMs_(l)) + ' (24 horas antes do primeiro turno).';
   if (ehGerenteTrocas_(D)) por = 'Você recebeu porque ' + (a.ausentes.length ? a.ausentes.map(pn).join(' e ') + ' está de férias ou licença' : a.semCoord.map(pn).join(' e ') + ' não tem coordenador com acesso ao painel') + '. Como gerente, a sua aprovação vale sozinha.';

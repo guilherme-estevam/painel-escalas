@@ -67,7 +67,7 @@ function dBr_(s) { const p = s.split('-'); return p[2] + '/' + p[1] + '/' + p[0]
 function trocaObj_(l, nomes) {
   return { id: l.troca_id, mes: l.mes || l.data_solicitante.slice(0, 7), solicitante: l.solicitante, colega: l.colega,
     nomeSolicitante: nomes[l.solicitante] || l.solicitante, nomeColega: nomes[l.colega] || l.colega,
-    dataSolicitante: l.data_solicitante, dataColega: l.data_colega, status: l.status, rotulo: (l.status === 'RECUSADA_COLEGA' && !l.colega) ? 'Recusada por todos' : (TROCA_ROTULO[l.status] || l.status),
+    dataSolicitante: l.data_solicitante, dataColega: l.data_colega, status: l.status, rotulo: (l.status === 'RECUSADA_COLEGA' && !l.colega) ? 'Recusada por todos' : (trocaDaGestao_(l) && l.status === 'AGUARDANDO_GESTAO') ? 'Aguardando o WFM' : (trocaDaGestao_(l) && l.status === 'REJEITADA') ? 'Recusada' : (TROCA_ROTULO[l.status] || l.status),
     motivo: l.motivo, criadaEm: l.criada_em, aceiteEm: l.aceite_em, decisaoPor: l.decisao_por, decisaoEm: l.decisao_em,
     obsResposta: l.obs_resposta, obsDecisao: l.obs_decisao, validacao: l.resultado_validacao, efetivadaEm: l.efetivada_em, horario: l.data_solicitante === l.data_colega, horarioAlvo: l.horario_alvo || '', acomp: acompTroca_(l, nomes) };
 }
@@ -90,9 +90,9 @@ function previaTroca_(emailA, emailB, dA, dB, ignorarTrocaId) {
   if (!A || !B) return { ok: false, motivos: ['As duas pessoas precisam ter acesso ao painel.'] };
   if (A.perfil !== B.perfil) return { ok: false, motivos: ['As trocas são entre pessoas do mesmo perfil: agentes com agentes, gestão com gestão.'] };
   if (A.perfil === 'AGENTE' && !mesmaAtuacao_(emailA, emailB, mes)) return { ok: false, motivos: ['As trocas são entre agentes com a mesma atuação. ' + A.nome + ' atua em ' + nomeAtuacao_(grupoAtuacao_(emailA, mes)) + ' e ' + B.nome + ' em ' + nomeAtuacao_(grupoAtuacao_(emailB, mes)) + '.'] };
-  if (!mesmoHorarioCadastro_(A, B, mes)) return { ok: false, motivos: ['As trocas são entre pessoas com o mesmo horário. ' + A.nome + ' trabalha das ' + txtHorarioCad_(A, mes) + ' e ' + B.nome + ' das ' + txtHorarioCad_(B, mes) + '.'] };
+  if (A.perfil !== 'GESTAO' && !mesmoHorarioCadastro_(A, B, mes)) return { ok: false, motivos: ['As trocas são entre pessoas com o mesmo horário. ' + A.nome + ' trabalha das ' + txtHorarioCad_(A, mes) + ' e ' + B.nome + ' das ' + txtHorarioCad_(B, mes) + '.'] };
   const hdA = horarioDia_(emailA, dA), hdB = horarioDia_(emailB, dB), dm = function (d) { return d.slice(8) + '/' + d.slice(5, 7); };
-  if (hdA && hdB && (hdA.i !== hdB.i || hdA.f !== hdB.f)) return { ok: false, motivos: ['As trocas são entre dias do mesmo horário. Em ' + dm(dA) + ' ' + A.nome + ' trabalha das ' + hdA.i + ' às ' + hdA.f + ' e em ' + dm(dB) + ' ' + B.nome + ' trabalha das ' + hdB.i + ' às ' + hdB.f + '.'] }; // cada um assume o turno do outro: precisa ser o mesmo horário
+  if (A.perfil !== 'GESTAO' && hdA && hdB && (hdA.i !== hdB.i || hdA.f !== hdB.f)) return { ok: false, motivos: ['As trocas são entre dias do mesmo horário. Em ' + dm(dA) + ' ' + A.nome + ' trabalha das ' + hdA.i + ' às ' + hdA.f + ' e em ' + dm(dB) + ' ' + B.nome + ' trabalha das ' + hdB.i + ' às ' + hdB.f + '.'] }; // cada um assume o turno do outro: precisa ser o mesmo horário
   const hoje = hojeIso_();
   if (dA < hoje || dB < hoje) motivos.push('Só é possível trocar datas de hoje em diante.');
   const t = tabela_('Escalas'); const ant = mesDelta_(mes, -1), prox = mesDelta_(mes, 1);
@@ -175,7 +175,8 @@ function apiTrocaSolicitar(token, colega, dataMinha, dataColega, motivo) {
         linha.status = 'BLOQUEADA'; linha.resultado_validacao = pv.motivos.join(' | ');
         appendLinhas_('Trocas', [linha]);
         log_(ctx.email, 'TROCA_BLOQUEADA', 'Troca', id, colega, null, { datas: [linha.data_solicitante, linha.data_colega] }, '', '', 'BLOQUEADO');
-        notificar_([{ dest: 'GESTAO', tipo: 'ALERTA_REGRA', titulo: 'Troca bloqueada por regra', msg: nomeCurto_(ctx.pessoa.nome) + ' tentou uma troca inválida: ' + pv.motivos[0], ref: id }]);
+        const alB = { dest: 'GESTAO', tipo: 'ALERTA_REGRA', titulo: 'Troca bloqueada por regra', msg: nomeCurto_(ctx.pessoa.nome) + ' tentou uma troca inválida: ' + pv.motivos[0], ref: id };
+        notificar_(trocaDaGestao_(linha) ? avisoPhTroca_(linha, alB) : [alB]); /* 05/12/2026: troca da gestão: só o WFM */
       }
       return { ok: false, motivos: pv.motivos };
     }
@@ -231,12 +232,14 @@ function apiTrocaResponder(token, id, aceitar, obs) {
     if (!pv.ok) {
       atualizarLinha_(t, l, { status: 'INVALIDADA', aceite_em: agora, resultado_validacao: pv.motivos.join(' | '), atualizado_em: agora });
       log_(ctx.email, 'TROCA_INVALIDADA', 'Troca', id, l.solicitante, null, { motivos: pv.motivos }, '', id, 'BLOQUEADO');
-      notificar_([{ dest: l.solicitante, tipo: 'TROCA_INVALIDADA', titulo: 'Troca não pôde seguir', msg: 'A escala mudou e a troca deixou de ser válida: ' + pv.motivos[0], ref: id }, { dest: 'GESTAO', tipo: 'ALERTA_REGRA', titulo: 'Troca invalidada no aceite', msg: pv.motivos[0], ref: id }]);
+      const alI = { dest: 'GESTAO', tipo: 'ALERTA_REGRA', titulo: 'Troca invalidada no aceite', msg: pv.motivos[0], ref: id };
+      notificar_([{ dest: l.solicitante, tipo: 'TROCA_INVALIDADA', titulo: 'Troca não pôde seguir', msg: 'A escala mudou e a troca deixou de ser válida: ' + pv.motivos[0], ref: id }].concat(trocaDaGestao_(l) ? avisoPhTroca_(l, alI) : [alI]));
       return { ok: false, msg: 'A troca deixou de ser válida: ' + pv.motivos.join(' ') };
     }
     atualizarLinha_(t, l, { status: 'AGUARDANDO_GESTAO', aceite_em: agora, obs_resposta: String(obs || '').slice(0, 200), resultado_validacao: 'OK no aceite', atualizado_em: agora });
     log_(ctx.email, 'TROCA_ACEITA', 'Troca', id, l.solicitante, { status: 'AGUARDANDO_COLEGA' }, { status: 'AGUARDANDO_GESTAO' }, obs, id);
-    notificar_([{ dest: l.solicitante, tipo: 'TROCA_ACEITA', titulo: 'Troca aceita pelo colega', msg: nomeB + ' aceitou. Agora falta a aprovação da coordenação.', ref: id },
+    const auto = trocaAprovarNoAceite_(l); if (auto) return auto.ok ? { ok: true, status: auto.status, auto: true } : { ok: false, msg: auto.msg }; /* 05/12/2026: gestão com WFM na troca */
+    notificar_([{ dest: l.solicitante, tipo: 'TROCA_ACEITA', titulo: 'Troca aceita pelo colega', msg: nomeB + ' aceitou. Agora falta a aprovação ' + (trocaDaGestao_(l) ? 'do WFM.' : 'da coordenação.'), ref: id },
       { dest: 'GESTAO', tipo: 'TROCA_APROVACAO', titulo: 'Troca aguardando aprovação', msg: nomeCurto_(pv.pessoas[0].nome) + ' e ' + nomeB + ' (' + datasTroca_(l) + ').', ref: id }]);
     return { ok: true, status: 'AGUARDANDO_GESTAO' };
   } finally { lock.releaseLock(); }
@@ -257,22 +260,35 @@ function apiTrocaCancelar(token, id) {
 function apiTrocaDecidir(token, id, aprovar, obs) {
   const ctx = sessao_(token); exigirGestao_(ctx);
   const lock = LockService.getScriptLock(); lock.waitLock(60000);
-  try {
+  try { return trocaDecidir_(ctx, id, aprovar, obs, false); } finally { lock.releaseLock(); }
+}
+/* 05/12/2026 — troca da gestão com alguém do WFM: o aceite já aprova (em nome dessa pessoa). Devolve null quando não é o caso. */
+function trocaAprovarNoAceite_(l) {
+  if (!trocaDaGestao_(l)) return null;
+  const ph = phDaTroca_(l); if (!ph) return null;
+  const p = pessoasEscala_().filter(function (x) { return x.email === ph; })[0];
+  return trocaDecidir_({ email: ph, perfil: 'GESTAO', pessoa: p || { nome: ph } }, l.troca_id, true, '', true);
+}
+/** Decide a troca (o lock fica com quem chama). auto = aprovação na hora do aceite, por quem é do WFM e participa da troca. */
+function trocaDecidir_(ctx, id, aprovar, obs, auto) {
+  {
     garantirColunaAprovacoes_();
     const t = tabela_('Trocas'); const l = t.linhas.filter(function (x) { return x.troca_id === id; })[0];
     if (!l) return { ok: false, msg: 'Troca não encontrada.' };
     if (l.status !== 'AGUARDANDO_GESTAO') return { ok: false, msg: 'Esta troca não está aguardando aprovação (situação: ' + (TROCA_ROTULO[l.status] || l.status) + '). Nenhuma alteração foi feita.' };
-    if (l.solicitante === ctx.email || l.colega === ctx.email) return { ok: false, msg: 'Você participa desta troca. Outra pessoa da coordenação, da gerência ou do WFM precisa aprovar ou recusar.' };
-    if (!podeDecidirTroca_(ctx.email, l)) return { ok: false, msg: (aprovacoesDe_(l)[ctx.email] ? 'Você já aprovou esta troca. ' : 'Você não aprova esta troca. ') + txtAprovadores_(l) };
+    const ges = trocaDaGestao_(l);
+    if (!auto && (l.solicitante === ctx.email || l.colega === ctx.email)) return { ok: false, msg: ges ? 'Você participa desta troca. Outra pessoa do WFM ou a gerência precisa aprovar ou recusar.' : 'Você participa desta troca. Outra pessoa da coordenação, da gerência ou do WFM precisa aprovar ou recusar.' };
+    if (!auto && !podeDecidirTroca_(ctx.email, l)) return { ok: false, msg: (aprovacoesDe_(l)[ctx.email] ? 'Você já aprovou esta troca. ' : 'Você não aprova esta troca. ') + txtAprovadores_(l) };
     const agora = agoraIso_(); const datas = datasTroca_(l); const nomeG = nomeCurto_(ctx.pessoa.nome);
     if (!aprovar) {
       atualizarLinha_(t, l, { status: 'REJEITADA', decisao_por: ctx.email, decisao_em: agora, obs_decisao: String(obs || '').slice(0, 200), atualizado_em: agora });
       log_(ctx.email, 'TROCA_REJEITADA', 'Troca', id, l.solicitante + ',' + l.colega, { status: 'AGUARDANDO_GESTAO' }, { status: 'REJEITADA' }, obs, id);
-      notificar_([l.solicitante, l.colega].map(function (d) { return { dest: d, tipo: 'TROCA_REJEITADA', titulo: 'Troca recusada pela coordenação', msg: nomeG + ' rejeitou a troca de ' + datas + (obs ? ': ' + obs : '.'), ref: id }; }));
-      [l.solicitante, l.colega].forEach(function (d) { enviarEmail_(d, 'Troca de escala recusada pela coordenação', nomeG + ' rejeitou a troca de escala de ' + datas + (obs ? '. Motivo: ' + obs : '.')); });
+      notificar_([l.solicitante, l.colega].map(function (d) { return { dest: d, tipo: 'TROCA_REJEITADA', titulo: ges ? 'Troca recusada' : 'Troca recusada pela coordenação', msg: nomeG + ' rejeitou a troca de ' + datas + (obs ? ': ' + obs : '.'), ref: id }; }));
+      [l.solicitante, l.colega].forEach(function (d) { enviarEmail_(d, ges ? 'Troca de escala recusada' : 'Troca de escala recusada pela coordenação', nomeG + ' rejeitou a troca de escala de ' + datas + (obs ? '. Motivo: ' + obs : '.')); });
       avisarAprovacaoEncerrada_(l, ctx, false, obs);
       return { ok: true, status: 'REJEITADA' };
     }
+    if (ges && Date.now() > prazoGestaoMs_(l)) return { ok: false, msg: 'O primeiro turno da troca já começou (' + quandoTxt_(prazoGestaoMs_(l)) + '). Não dá mais para aprovar.' };
     if (Date.now() > prazoGestaoMs_(l)) return { ok: false, msg: 'O prazo para aprovar terminou. A coordenação precisa decidir até ' + TROCA_PRAZO_GESTAO_H + ' horas antes do primeiro turno da troca (' + quandoTxt_(prazoGestaoMs_(l)) + ').' };
     const fase = registrarAprovacao_(t, l, ctx);
     if (fase.pendente) return { ok: true, status: 'AGUARDANDO_GESTAO', parcial: true, faltam: fase.faltamNomes, msg: 'Sua aprovação foi registrada. Falta a aprovação de ' + fase.faltamNomes.join(' e ') + '.' };
@@ -323,7 +339,7 @@ function apiTrocaDecidir(token, id, aprovar, obs) {
     avisarAprovacaoEncerrada_(l, ctx, true, obs);
     try { cancelarConcorrentes_(l, ctx); } catch (e) { /* não impede a aprovação */ }
     return { ok: true, status: 'APROVADA' };
-  } finally { lock.releaseLock(); }
+  }
 }
 
 /* ---------------------------------------------------------------------
@@ -427,9 +443,9 @@ function previaTrocaVirada_(emailA, emailB, dA, dB, ignorarTrocaId) {
   if (A.perfil !== B.perfil) return { ok: false, motivos: ['As trocas são entre pessoas do mesmo perfil: agentes com agentes, gestão com gestão.'] };
   if (A.perfil === 'AGENTE') [mA, mB].forEach(function (m) { if (!mesmaAtuacao_(emailA, emailB, m)) motivos.push('As trocas são entre pessoas da mesma atuação. Em ' + mesBr_(m) + ' ' + A.nome + ' atua em ' + nomeAtuacao_(grupoAtuacao_(emailA, m)) + ' e ' + B.nome + ' em ' + nomeAtuacao_(grupoAtuacao_(emailB, m)) + '.'); });
   if (motivos.length) return { ok: false, motivos: motivos };
-  if (!mesmoHorarioCadastro_(A, B, mA)) return { ok: false, motivos: ['As trocas são entre pessoas com o mesmo horário. ' + A.nome + ' trabalha das ' + txtHorarioCad_(A, mA) + ' e ' + B.nome + ' das ' + txtHorarioCad_(B, mA) + '.'] };
+  if (A.perfil !== 'GESTAO' && !mesmoHorarioCadastro_(A, B, mA)) return { ok: false, motivos: ['As trocas são entre pessoas com o mesmo horário. ' + A.nome + ' trabalha das ' + txtHorarioCad_(A, mA) + ' e ' + B.nome + ' das ' + txtHorarioCad_(B, mA) + '.'] };
   const hdA = horarioDia_(emailA, dA), hdB = horarioDia_(emailB, dB), dm = function (d) { return d.slice(8) + '/' + d.slice(5, 7); };
-  if (hdA && hdB && (hdA.i !== hdB.i || hdA.f !== hdB.f)) return { ok: false, motivos: ['As trocas são entre dias do mesmo horário. Em ' + dm(dA) + ' ' + A.nome + ' trabalha das ' + hdA.i + ' às ' + hdA.f + ' e em ' + dm(dB) + ' ' + B.nome + ' trabalha das ' + hdB.i + ' às ' + hdB.f + '.'] };
+  if (A.perfil !== 'GESTAO' && hdA && hdB && (hdA.i !== hdB.i || hdA.f !== hdB.f)) return { ok: false, motivos: ['As trocas são entre dias do mesmo horário. Em ' + dm(dA) + ' ' + A.nome + ' trabalha das ' + hdA.i + ' às ' + hdA.f + ' e em ' + dm(dB) + ' ' + B.nome + ' trabalha das ' + hdB.i + ' às ' + hdB.f + '.'] };
   const hoje = hojeIso_(); if (dA < hoje || dB < hoje) motivos.push('Só é possível trocar datas de hoje em diante.');
   const pub = {}; tabela_('Escalas').linhas.forEach(function (l) { if (l.dias_publicados) pub[l.mes + '|' + l.email] = String(l.dias_publicados); });
   const s = function (p, m) { return pub[m + '|' + p.email]; };
@@ -471,6 +487,9 @@ function previaTrocaVirada_(emailA, emailB, dA, dB, ignorarTrocaId) {
 function trocaEfetivarVirada_(te, l, ctx, agora, id, logs) {
   const r = solCalcularVirada_('TROCA_CASADA', { a: l.solicitante, b: l.colega, dA: l.data_solicitante, dB: l.data_colega, modo: 'DIAS' }, true);
   if (r.erros && r.erros.length) throw new Error('Troca entre meses inválida: ' + r.erros.join(' '));
+  if (trocaDaGestao_(l)) [[l.colega, l.solicitante, l.data_solicitante], [l.solicitante, l.colega, l.data_colega]].forEach(function (x) { /* 05/12/2026: dia sem horário próprio: quem cobre fica com o horário do cadastro de quem saiu */
+    const sx = (r.porMes[x[2].slice(0, 7)] || {})[x[0]], k = +x[2].slice(8); if (!sx || sx.dias[k] !== 'T' || sx.d[k]) return;
+    const h = horarioDia_(x[1], x[2]); if (h && h.i && h.f) sx.d[k] = [h.i, h.a || '', h.f]; });
   Object.keys(r.porMes).forEach(function (mes) { const set = r.porMes[mes]; Object.keys(set).forEach(function (email) {
     const row = te.linhas.filter(function (x) { return x.mes === mes && x.email === email; })[0]; if (!row) return; const sx = set[email];
     const antes = { dias: row.dias, dias_publicados: row.dias_publicados }; let pub = {}, ras = {};
