@@ -77,7 +77,7 @@ function aprovacaoTroca_(l, rt) {
     aprovadoSozinho: Object.keys(ap).some(aprovaSozinho_) };
 }
 /** Papel de quem decidiu a troca, para os avisos: gerente, WFM, coordenação substituta ou coordenação. */
-function papelDecisorTroca_(e) { return ehGerenteTrocas_(e) ? ', gerente' : ehSuperadmin_(e) ? ', do WFM' : ehSubstitutaTrocas_(e) ? ', da coordenação substituta' : ', da coordenação'; }
+function papelDecisorTroca_(e) { return ''; /* 04/12/2026: avisos de troca só com o nome de quem decidiu */ return ehGerenteTrocas_(e) ? ', gerente' : ehSuperadmin_(e) ? ', do WFM' : ehSubstitutaTrocas_(e) ? ', da coordenação substituta' : ', da coordenação'; }
 /** Quando outra pessoa decide a troca (por exemplo o gerente ou o WFM), avisa quem ainda tinha o pedido de aprovação: o pedido foi encerrado. */
 function avisarAprovacaoEncerrada_(l, ctx, aprovada, obs) {
   try {
