@@ -118,7 +118,7 @@ function abrirSub(){
 function calendario(d,p,e,af,o){
   o=o||{}; var fer={}; d.feriados.forEach(function(f){ fer[f.data]=f; });
   var n=diasMes(d.mes), ini=wdDe(d.mes,1), cel='', pend=o.pend||[];
-  for(var i=0;i<ini;i++) cel+='<div class="dia fora"></div>';
+  var vzIso=function(id,k){ var x=new Date(Date.UTC(+id.slice(0,4),+id.slice(5,7)-1,+id.slice(8,10)+k)); return x.toISOString().slice(0,10); }, vzCel=function(id){ var mz=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+id.slice(5,7)-1], s=String(id<dataDe(d.mes,1)?(e.ant||''):(e.prox||'')).charAt(+id.slice(8)-1), a=tipoAfast(af,id), num=+id.slice(8,10), cls, tp, tc, hr='', hc=''; if(a){ cls=a; tp=a==='FERIAS'?'Férias':'Licença'; tc=a==='FERIAS'?'Férias':'Lic.'; } else if(s==='T'){ cls='T'; tp='Trabalho'; tc='Trab.'; hr=p.entrada+' às '+p.saida; hc=p.entrada.slice(0,2)+'–'+p.saida.slice(0,2); } else if(s==='F'){ cls='F'; tp='Folga'; tc='Folga'; } else { cls='V'; tp='Não publicada'; tc='—'; } var clic=o.clicavel && s==='T' && !a && id>=o.hoje; return '<div class="dia fora viz '+cls+(clic?' clic':'')+'"'+(clic?' data-dia="'+id+'" tabindex="0" role="button" title="Pedir troca deste dia ('+num+' de '+mz+')"':' title="Dia de outro mês, da mesma semana"')+'><span class="n">'+num+'<i class="mz">'+mz+'</i></span>'+(fer[id]?'<span class="fer" title="'+esc(fer[id].nome)+'">'+esc(fer[id].nome)+'</span>':'')+'<span class="tp l">'+tp+'</span><span class="tp c">'+tc+'</span>'+(hr?'<span class="hr l">'+hr+'</span><span class="hr c">'+hc+'</span>':'')+(pend.indexOf(id)>=0?'<span class="pendtag">Troca pendente</span>':'')+'</div>'; }; for(var i=ini;i>0;i--) cel+=vzCel(vzIso(dataDe(d.mes,1),-i)); /* 06/12/2026: dias do mês anterior na mesma semana (ficam com 'fora' para não deslocar os horários do calendario2) */
   for(var dd=1; dd<=n; dd++){
     var id=dataDe(d.mes,dd), s=(e.dias||'').charAt(dd-1), a=tipoAfast(af,id), cls, tp, tc, hr='', hc='';
     if(a){ cls=a; tp=a==='FERIAS'?'Férias':'Licença'; tc=a==='FERIAS'?'Férias':'Lic.'; }
@@ -129,8 +129,8 @@ function calendario(d,p,e,af,o){
     var clic = o.clicavel && s==='T' && !a && id>=o.hoje; // dia com troca pendente também pode ser clicado (mostra a troca e permite pedir outra)
     cel+='<div class="dia '+cls+(clic?' clic':'')+(id===o.hoje?' hoje':'')+'"'+(clic?' data-dia="'+id+'" tabindex="0" role="button" title="Pedir troca deste dia" aria-label="'+dSem(id)+': trabalho. Pedir troca"':'')+'><span class="n">'+dd+'</span>'+(fer[id]?'<span class="fer" title="'+esc(fer[id].nome)+'">'+esc(fer[id].nome)+'</span>':'')+'<span class="tp l">'+tp+'</span><span class="tp c">'+tc+'</span>'+(hr?'<span class="hr l">'+hr+'</span><span class="hr c">'+hc+'</span>':'')+(temPend?'<span class="pendtag">Troca pendente</span>':'')+'</div>';
   }
-  var resto=(7-((ini+n)%7))%7; for(var j=0;j<resto;j++) cel+='<div class="dia fora"></div>';
-  return '<div class="legenda"><span><i style="background:#4F3F91"></i>Trabalho</span><span><i style="background:#FAECE2;border:1px solid #F5A4C7"></i>Folga</span><span><i style="background:#FFE5F3;border:1px solid #F5A4C7"></i>Férias</span><span><i style="background:#FFD2D2"></i>Licença</span><span><i style="background:#FF59C1"></i>Feriado</span></div>'+
+  var resto=(7-((ini+n)%7))%7; for(var j=1;j<=resto;j++) cel+=vzCel(vzIso(dataDe(d.mes,n),j)); /* 06/12/2026: dias do mês seguinte na mesma semana */
+  return '<div class="legenda"><span><i style="background:#4F3F91"></i>Trabalho</span><span><i style="background:#FAECE2;border:1px solid #F5A4C7"></i>Folga</span><span><i style="background:#FFE5F3;border:1px solid #F5A4C7"></i>Férias</span><span><i style="background:#FFD2D2"></i>Licença</span><span><i style="background:#FF59C1"></i>Feriado</span><span><i class="lg-viz"></i>Outro mês (mesma semana)</span></div>'+
     '<div class="cal"><div class="cal-sem cal-cab">'+SEM.map(function(x){return '<div>'+x+'</div>';}).join('')+'</div><div class="cal-sem">'+cel+'</div></div>';
 }
 function cartoesResumo(v){
@@ -392,3 +392,13 @@ function telaAcessos(filtro){
   }).catch(falhaGeral);
 }
 </script>
+
+<style>
+/* 06/12/2026: Minha Escala — dias da mesma semana em outro mês */
+.cal .dia.fora.viz{outline:1.5px dashed color-mix(in srgb,currentColor 45%,transparent);outline-offset:-4px;opacity:.9}
+.cal .dia.fora.viz.T{background:var(--roxo);color:#fff}
+.cal .dia.fora.viz.F{background:var(--creme);color:var(--vinho)}
+.cal .dia.fora.viz.V{background:var(--c1);color:var(--c4)}
+.cal .dia.viz .n .mz{font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;margin-left:4px;opacity:.75}
+.legenda i.lg-viz{background:transparent;outline:1.5px dashed var(--c4);outline-offset:-2px}
+</style>
