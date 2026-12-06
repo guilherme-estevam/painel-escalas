@@ -93,7 +93,7 @@ function apiUsuarios(token) {
   const mapa = coordenacoes_(), hoje = hojeIso_(), fotos = usrFotos_(), fotosLista = {};
   const lista = [];
   tabela_('Pessoas').linhas.forEach(function (p) {
-    if (/^vaga/i.test(String(p.status_headcount || ''))) return;
+    if (/^vaga/i.test(String(p.status_headcount || '')) && /@vagas\.escala$/i.test(String(p.email || ''))) return; /* 06/12/2026: só vaga de verdade (e-mail @vagas.escala); vaga já preenchida por uma pessoa aparece normalmente */
     const email = String(p.email).toLowerCase(), u = us[email];
     const desl = usrIso_(p.desligado_em), mov = usrIso_(p.movimentado_em);
     const comAcesso = !!u && p.ativo === 'SIM' && (u.perfil === 'AGENTE' || u.perfil === 'GESTAO');
@@ -123,7 +123,7 @@ function apiUsuarioConsulta(token, email) {
   email = normalizar_(email);
   if (!USR_EMAIL_RE.test(email)) return { email: email, foto: '', nome: '' };
   const p = tabela_('Pessoas').linhas.filter(function (x) { return String(x.email).toLowerCase() === email; })[0];
-  return { email: email, foto: usrFotos_()[email] || '', nome: p && !/^vaga/i.test(String(p.status_headcount || '')) ? String(p.nome || '').trim() : '' };
+  return { email: email, foto: usrFotos_()[email] || '', nome: p && !(/^vaga/i.test(String(p.status_headcount || '')) && /@vagas\.escala$/i.test(String(p.email || ''))) ? String(p.nome || '').trim() : '' };
 }
 
 /** Cadastra (d.novo) ou atualiza um usuário. d = {novo, email, nome, perfil, papel, coordId, convite} */
