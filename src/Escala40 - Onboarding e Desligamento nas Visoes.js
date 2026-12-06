@@ -75,3 +75,12 @@ function onbDoMes_(mes) {
     };
   }
 })();
+
+
+/* 06/12/2026: datas (aaaa-mm-dd) de todos os feriados ativos, trabalhados ou não — usadas na regra da semana com feriado da gestão */
+function feriadosTodos_() {
+  if (MEMO_.__ferTodos) return MEMO_.__ferTodos;
+  const l = [];
+  try { tabela_('Feriados').linhas.forEach(function (x) { if (String(x.ativo || 'SIM').toUpperCase() === 'NAO') return; const d = x.data instanceof Date ? Utilities.formatDate(x.data, 'America/Fortaleza', 'yyyy-MM-dd') : String(x.data || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d)) l.push(d); }); } catch (e) { }
+  return (MEMO_.__ferTodos = l);
+}

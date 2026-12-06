@@ -74,7 +74,7 @@ function validarEscala_(e) {
     } else if (a > 0) {
       sem.situacao = 'REVISAR';
       r.avisos.push({ regra: 'A', msg: rot + ': semana parcial com afastamento (' + t + ' trabalho, ' + f + ' folga). Confira.', datas: [datas[0], datas[6]] });
-    } else if (t !== 5 || f !== 2 - h) {
+    } else if (e.gestao && t === 4 && f === 3 - h && (e.feriados || []).some(function (dd) { return datas.indexOf(dd) >= 0; })) { /* 06/12/2026: gestão em semana com feriado cadastrado pode ficar com 4 de trabalho e 3 de folga */ } else if (t !== 5 || f !== 2 - h) {
       sem.situacao = 'ERRO';
       r.erros.push({ regra: 'A', msg: rot + ': ' + t + ' dia(s) de trabalho e ' + f + ' de folga' + (h ? ' (com feriado não trabalhado)' : '') + '. O certo é 5 de trabalho e ' + (2 - h) + ' de folga' + (h ? ' (o feriado conta como folga)' : '') + '.', datas: [datas[0], datas[6]] });
     }

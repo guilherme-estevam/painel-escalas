@@ -118,8 +118,8 @@ function previaTroca_(emailA, emailB, dA, dB, ignorarTrocaId) {
       motivos.push('Já existe uma troca aceita, aguardando a coordenação, envolvendo ' + (env.indexOf(emailA) >= 0 ? A.nome : B.nome) + ' nessas datas.');
   });
   const montar = function (p, antes, depois) {
-    const vAntes = validarEscala_({ mes: mes, dias: antes, ant: pub[ant + '|' + p.email] || '', prox: pub[prox + '|' + p.email] || '', afast: af[p.email] || [], segSex: p.segSex, ferOff: fo });
-    const vDep = validarEscala_({ mes: mes, dias: depois, ant: pub[ant + '|' + p.email] || '', prox: pub[prox + '|' + p.email] || '', afast: af[p.email] || [], segSex: p.segSex, ferOff: fo }); /* 01/12/2026: nas trocas, dias ainda não publicados do mês (em branco) não barram a troca; as demais regras continuam */ [vAntes, vDep].forEach(function (vv) { vv.erros = (vv.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); vv.ok = !vv.erros.length; });
+    const vAntes = validarEscala_({ mes: mes, dias: antes, ant: pub[ant + '|' + p.email] || '', prox: pub[prox + '|' + p.email] || '', afast: af[p.email] || [], segSex: p.segSex, ferOff: fo, gestao: p.perfil === 'GESTAO', feriados: feriadosTodos_() /* 06/12/2026 */ });
+    const vDep = validarEscala_({ mes: mes, dias: depois, ant: pub[ant + '|' + p.email] || '', prox: pub[prox + '|' + p.email] || '', afast: af[p.email] || [], segSex: p.segSex, ferOff: fo, gestao: p.perfil === 'GESTAO', feriados: feriadosTodos_() /* 06/12/2026 */ }); /* 01/12/2026: nas trocas, dias ainda não publicados do mês (em branco) não barram a troca; as demais regras continuam */ [vAntes, vDep].forEach(function (vv) { vv.erros = (vv.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); vv.ok = !vv.erros.length; });
     // semanas afetadas (dom-sáb) com as datas da troca
     const semanas = [];
     [dA, dB].forEach(function (d) {
@@ -465,7 +465,7 @@ function previaTrocaVirada_(emailA, emailB, dA, dB, ignorarTrocaId) {
     const r = { email: p.email, nome: p.nome, segSex: p.segSex, erros: [], avisos: [], semanas: [], novo: null }, txt = { da: [], dd: [], ta: [], td: [], wa: [], wd: [] };
     [mA, mB].forEach(function (m) {
       const vz = function (mm, dep) { return (dep && novo[mm + '|' + p.email]) || pub[mm + '|' + p.email] || ''; };
-      const base = { mes: m, afast: af[p.email] || [], segSex: p.segSex, ferOff: fo };
+      const base = { mes: m, afast: af[p.email] || [], segSex: p.segSex, ferOff: fo, gestao: p.perfil === 'GESTAO', feriados: feriadosTodos_() /* 06/12/2026 */ };
       const vA = validarEscala_(Object.assign({}, base, { dias: s(p, m), ant: vz(viz(m, -1), false), prox: vz(viz(m, 1), false) }));
       const vD = validarEscala_(Object.assign({}, base, { dias: novo[m + '|' + p.email], ant: vz(viz(m, -1), true), prox: vz(viz(m, 1), true) }));
       [vA, vD].forEach(function (vv) { vv.erros = (vv.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); });

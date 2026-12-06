@@ -68,8 +68,8 @@ function ladoValido_(c, email, dFolga, dTrab) {
   if (emAfast_(c, email, dFolga) || emAfast_(c, email, dTrab)) motivos.push(p.nome + ' está de férias ou licença numa das datas.');
   const novo = s.slice(0, i) + 'F' + s.slice(i + 1); const novo2 = novo.slice(0, j) + 'T' + novo.slice(j + 1);
   const viz = function (d) { return c.pub[mesDelta_(c.mes, d) + '|' + email] || ''; };
-  const v = validarEscala_({ mes: c.mes, dias: novo2, ant: viz(-1), prox: viz(1), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo }); /* 01/12/2026: nas trocas, dias ainda não publicados do mês (em branco) não barram a troca; as demais regras continuam */ v.erros = (v.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); v.ok = !v.erros.length;
-  const vAntes = validarEscala_({ mes: c.mes, dias: s, ant: viz(-1), prox: viz(1), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo });
+  const v = validarEscala_({ mes: c.mes, dias: novo2, ant: viz(-1), prox: viz(1), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo, gestao: p.perfil === 'GESTAO', feriados: feriadosTodos_() /* 06/12/2026 */ }); /* 01/12/2026: nas trocas, dias ainda não publicados do mês (em branco) não barram a troca; as demais regras continuam */ v.erros = (v.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); v.ok = !v.erros.length;
+  const vAntes = validarEscala_({ mes: c.mes, dias: s, ant: viz(-1), prox: viz(1), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo, gestao: p.perfil === 'GESTAO', feriados: feriadosTodos_() /* 06/12/2026 */ });
   if (!motivos.length) v.erros.forEach(function (e) { motivos.push(p.nome + ': ' + e.msg); });
   return { ok: motivos.length === 0, motivos: motivos, antes: s, depois: novo2, v: v, vAntes: vAntes, p: p };
 }
@@ -363,9 +363,9 @@ function ladoValidoVirada_(c, email, dFolga, dTrab) {
   const viz = function (m, d, dep) { const k = mesDelta_(m, d); return (dep && mod[k]) || c.pub[k + '|' + email] || ''; };
   let v = null, vAntes = null;
   [mF, mT].forEach(function (m) {
-    const vd = validarEscala_({ mes: m, dias: mod[m], ant: viz(m, -1, true), prox: viz(m, 1, true), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo });
+    const vd = validarEscala_({ mes: m, dias: mod[m], ant: viz(m, -1, true), prox: viz(m, 1, true), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo, gestao: p.perfil === 'GESTAO', feriados: feriadosTodos_() /* 06/12/2026 */ });
     vd.erros = (vd.erros || []).filter(function (e) { return e.regra !== 'INCOMPLETA'; }); vd.ok = !vd.erros.length;
-    if (m === mF) { v = vd; vAntes = validarEscala_({ mes: m, dias: c.pub[m + '|' + email], ant: viz(m, -1, false), prox: viz(m, 1, false), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo }); }
+    if (m === mF) { v = vd; vAntes = validarEscala_({ mes: m, dias: c.pub[m + '|' + email], ant: viz(m, -1, false), prox: viz(m, 1, false), afast: c.af[email] || [], segSex: p.segSex, ferOff: c.fo, gestao: p.perfil === 'GESTAO', feriados: feriadosTodos_() /* 06/12/2026 */ }); }
     if (!motivos.length) vd.erros.forEach(function (e) { motivos.push(p.nome + ': ' + e.msg + ' (' + mesBr_(m) + ')'); });
   });
   return { ok: motivos.length === 0, motivos: motivos, antes: sF, depois: mod[mF], v: v, vAntes: vAntes, p: p, virada: true };
