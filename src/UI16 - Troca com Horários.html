@@ -50,7 +50,7 @@ function hxChips(h){
 }
 function cardHorarios(r, eu){
   var d0=r.dias[0], d1=r.dias[1];
-  var topo='<div class="hx-top"><span class="hx-ic">'+HX_IC+'</span><div><b>Mesmo horário, só muda o dia</b><span>As trocas são só entre pessoas do mesmo horário. No dia em que trabalhar, você cumpre o seu horário de sempre; só as atuações do dia (0800, chat ou assíncrono) podem ser as que estavam planejadas para quem você cobre.</span></div></div>';
+  var topo='<div class="hx-top"><span class="hx-ic">'+HX_IC+'</span><div>'+((typeof ehGestao==='function'&&ehGestao())?'<b>Quem cobre assume o dia inteiro</b><span>No dia trocado, cada um fica com o dia do outro: horário, almoço e atuações planejadas.</span>':'<b>Mesmo horário, só muda o dia</b><span>As trocas são só entre pessoas do mesmo horário. No dia em que trabalhar, você cumpre o seu horário de sempre; só as atuações do dia (0800, chat ou assíncrono) podem ser as que estavam planejadas para quem você cobre.</span>')+'</div></div>';
   var folga = [d0,d1].filter(function(x){ return x.sai && x.sai.email===eu; })[0], trab=[d0,d1].filter(function(x){ return x.entra && x.entra.email===eu; })[0];
   if(folga && trab){
     var outro = folga.entra || trab.sai;

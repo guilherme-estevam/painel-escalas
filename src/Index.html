@@ -537,7 +537,7 @@ function carregarPlano(){
   }).catch(falhaGeral);
 }
 function diasAtuais(email){ var e=estado.plan.escalas[email]; return estado.edits[email]!==undefined ? estado.edits[email] : (e.dias || '.'.repeat(estado.plan.dias)); }
-function validar(email){ var d=estado.plan, p=d.porEmail[email], e=d.escalas[email]; return validarEscala_({mes:d.mes,dias:diasAtuais(email),ant:e.ant,prox:e.prox,afast:d.afast[email]||[],segSex:p.segSex}); }
+function validar(email){ var d=estado.plan, p=d.porEmail[email], e=d.escalas[email]; return validarEscala_({mes:d.mes,dias:diasAtuais(email),ant:e.ant,prox:e.prox,afast:d.afast[email]||[],segSex:p.segSex,gestao:!!(p&&p.perfil==='GESTAO'),feriados:(d.feriados||[]).map(function(f){ return f.data; })}); /* 06/12/2026: regra da semana com feriado da gestão */ }
 function situacao(email){
   var e=estado.plan.escalas[email], dias=diasAtuais(email), v=validar(email);
   var vazio = dias.replace(/\./g,'')==='';
