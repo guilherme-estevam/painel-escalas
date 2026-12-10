@@ -84,3 +84,27 @@ function feriadosTodos_() {
   try { tabela_('Feriados').linhas.forEach(function (x) { if (String(x.ativo || 'SIM').toUpperCase() === 'NAO') return; const d = x.data instanceof Date ? Utilities.formatDate(x.data, 'America/Fortaleza', 'yyyy-MM-dd') : String(x.data || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d)) l.push(d); }); } catch (e) { }
   return (MEMO_.__ferTodos = l);
 }
+
+
+/* 07/12/2026: a coordenação dos agentes ativos acompanha o Headcount (junto com a sincronização de cargos). Não mexe em coordenação definida à mão e só troca quando a coordenação existe no painel. */
+function hcSincCoord_(d) {
+  try {
+    const mapa = coordenacoes_(), co = {};
+    (d && d.pessoas || []).forEach(function (p) { const e = String(p.email || '').trim().toLowerCase(); if (e && p.coord && !co[e]) co[e] = String(p.coord).trim(); });
+    const usr = {}; tabela_('Usuarios').linhas.forEach(function (u) { usr[String(u.email).toLowerCase()] = u; });
+    const tp = tabela_('Pessoas'); let n = 0;
+    tp.linhas.forEach(function (l) {
+      const e = String(l.email || '').trim().toLowerCase(), novo = co[e], antes = String(l.rotulo_coord_headcount || '').trim();
+      if (!novo || l.coord_id_manual || l.ativo !== 'SIM' || !usr[e] || usr[e].perfil !== 'AGENTE') return;
+      if (normalizar_(novo) === normalizar_(antes) || !mapa['rot:' + normalizar_(novo)]) return;
+      atualizarLinha_(tp, l, { rotulo_coord_headcount: novo, atualizado_em: agoraIso_() }); n++;
+      log_('sistema', 'HEADCOUNT_COORDENACAO', 'Pessoa', e, e, { coordenacao: antes }, { coordenacao: novo });
+    });
+    return n;
+  } catch (e) { return -1; }
+}
+(function () {
+  if (typeof hcSincCargos_ !== 'function') return;
+  const _hc = hcSincCargos_;
+  hcSincCargos_ = function (d) { const r = _hc.apply(this, arguments); try { hcSincCoord_(d); } catch (e) { } return r; };
+})();
