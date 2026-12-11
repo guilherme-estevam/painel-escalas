@@ -108,3 +108,37 @@ function hcSincCoord_(d) {
   const _hc = hcSincCargos_;
   hcSincCargos_ = function (d) { const r = _hc.apply(this, arguments); try { hcSincCoord_(d); } catch (e) { } return r; };
 })();
+
+
+/* 10/12/2026: pausas acompanham a escala depois de uma troca. Para cada data: dia de trabalho = pausas pela regra do painel
+ * (mantém as que já estavam dentro do 0800); folga = sem pausas. Grava na escala publicada e no rascunho. */
+function pausasRecalcular_(email, datas) {
+  const e = String(email || '').toLowerCase(), meses = {}; let n = 0;
+  (datas || []).forEach(function (d) { if (d) (meses[String(d).slice(0, 7)] = meses[String(d).slice(0, 7)] || []).push(+String(d).slice(8, 10)); });
+  const tp = tabela_('Escalas');
+  tp.linhas.forEach(function (l) {
+    if (String(l.email).toLowerCase() !== e || !meses[l.mes]) return;
+    const campos = {}; [['atuacao_publicada', 'dias_publicados'], ['atuacao', 'dias']].forEach(function (par) {
+      let a; try { a = JSON.parse(l[par[0]] || '{}'); } catch (x) { return; } if (!a.d) return; a.pz = a.pz || {}; let mudou = false;
+      const dias = String(l[par[1]] || l.dias_publicados || '');
+      meses[l.mes].forEach(function (dia) {
+        const k = String(dia), antes = (a.pz[k] || []).join(' ');
+        const novo = (dias.charAt(dia - 1) === 'T' && a.d[k]) ? (solPausasDia_(a.d[k], a.pz[k] || []) || []) : [];
+        if (novo.join(' ') !== antes) { if (novo.length) a.pz[k] = novo; else delete a.pz[k]; mudou = true; }
+      });
+      if (mudou) campos[par[0]] = JSON.stringify(a);
+    });
+    if (Object.keys(campos).length) { atualizarLinha_(tp, l, campos); n++; }
+  });
+  return n;
+}
+(function () {
+  if (typeof trocaDecidir_ !== 'function') return;
+  const _td = trocaDecidir_;
+  trocaDecidir_ = function (ctx, id) {
+    const r = _td.apply(this, arguments);
+    try { const l = tabela_('Trocas').linhas.filter(function (x) { return x.troca_id === id; })[0];
+      if (l && l.status === 'APROVADA') [l.solicitante, l.colega].forEach(function (e) { if (e) pausasRecalcular_(e, [l.data_solicitante, l.data_colega]); }); } catch (e) { }
+    return r;
+  };
+})();
