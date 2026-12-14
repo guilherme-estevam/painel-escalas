@@ -142,3 +142,29 @@ function pausasRecalcular_(email, datas) {
     return r;
   };
 })();
+
+
+/* 11/12/2026: nas trocas, recusa só quando a própria troca deixa alguém com mais de 5 dias de trabalho seguidos
+ * (uma sequência que já existia antes não barra a troca). */
+function seguidosTroca_(emailA, emailB, dA, dB) {
+  const meses = {}, mot = [];
+  [dA, dB].forEach(function (d) { if (!d) return; const x = new Date(d + 'T12:00:00Z'); [-1, 0, 1].forEach(function (k) { meses[Utilities.formatDate(new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + k, 1)), 'UTC', 'yyyy-MM')] = true; }); });
+  const pub = {}; tabela_('Escalas').linhas.forEach(function (l) { if (meses[l.mes]) pub[String(l.email).toLowerCase() + '|' + l.mes] = String(l.dias_publicados || ''); });
+  const nomes = {}; tabela_('Pessoas').linhas.forEach(function (p) { const pn = String(p.nome || p.email).split(' ')[0].toLowerCase(); nomes[String(p.email).toLowerCase()] = pn.charAt(0).toUpperCase() + pn.slice(1); });
+  const mais = function (iso, n) { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return Utilities.formatDate(x, 'UTC', 'yyyy-MM-dd'); };
+  const br = function (iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7); };
+  [[emailA, dA, dB], [emailB, dB, dA]].forEach(function (p) {
+    const e = String(p[0] || '').toLowerCase(); if (!e || !p[2]) return;
+    const st = function (iso) { if (iso === p[1]) return 'F'; if (iso === p[2]) return 'T'; return (pub[e + '|' + iso.slice(0, 7)] || '').charAt(+iso.slice(8) - 1); };
+    let ini = p[2], fim = p[2], n = 1;
+    while (n < 40 && st(mais(ini, -1)) === 'T') { ini = mais(ini, -1); n++; }
+    while (n < 40 && st(mais(fim, 1)) === 'T') { fim = mais(fim, 1); n++; }
+    if (n > 5) mot.push((nomes[e] || e) + ': com a troca, ficaria ' + n + ' dias de trabalho seguidos (de ' + br(ini) + ' a ' + br(fim) + '). O máximo é 5.');
+  });
+  return mot;
+}
+(function () {
+  const envolver = function (f) { return function (a, b, dA, dB) { const r = f.apply(this, arguments); try { if (r && Array.isArray(r.motivos)) { seguidosTroca_(a, b, dA, dB).forEach(function (m) { if (r.motivos.indexOf(m) < 0) r.motivos.push(m); }); if (r.motivos.length) r.ok = false; } } catch (e) { } return r; }; };
+  if (typeof previaTroca_ === 'function') previaTroca_ = envolver(previaTroca_);
+  if (typeof previaTrocaVirada_ === 'function') previaTrocaVirada_ = envolver(previaTrocaVirada_);
+})();

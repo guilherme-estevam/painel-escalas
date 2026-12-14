@@ -124,14 +124,20 @@ function cnAgentes(r) { return (r && r.itens || []).filter(function (x) { return
 function cnPct(n, t) { return t ? Math.round(n / t * 100) + '% dos escalados' : ''; }
 function cnLinha(nome, n, max, cor, sem) { return '<div class="cn-li' + (sem ? ' sem' : '') + '" style="--c:' + cor + '"><i></i><span>' + esc(nome) + '</span><b>' + n + '</b><em><u style="--w:' + (max && n ? Math.max(4, n / max * 100) : 0).toFixed(1) + '%"></u></em></div>'; }
 /* cartão: os 3 canais lado a lado */
+/* 13/12/2026: o aviso acompanha o dia (a partir de 14/12 quase ninguém fica em mais de um canal) */
+function cnAvisoSoma(soma, tot, multi, semAt) {
+  if (multi > 0 && soma > tot) return '<b>Cada número mostra quantas pessoas passam por aquele canal no dia.</b> ' + (multi === 1 ? '1 agente atua' : multi + ' agentes atuam') + ' em mais de um canal e ' + (multi === 1 ? 'aparece' : 'aparecem') + ' em mais de um número. Por isso a soma dos três canais (' + soma + ') é maior que os ' + tot + ' agentes escalados.';
+  if (semAt > 0 && soma < tot) return '<b>Cada número mostra quantas pessoas estão em cada canal no dia.</b> A soma dos três canais (' + soma + ') é menor que os ' + tot + ' agentes escalados porque ' + (semAt === 1 ? '1 agente não tem' : semAt + ' agentes não têm') + ' horário em nenhum desses canais.';
+  return '<b>Cada número mostra quantas pessoas estão em cada canal no dia.</b> A soma dos três canais é igual aos ' + tot + ' agentes escalados.';
+}
 function cnCartao(r) { var card = $('vdAtuacao'); if (!card || !r || !r.itens) return; var ag = cnAgentes(r), tot = ag.length; if (!tot) return;
   var p0800 = ag.filter(function (x) { return cnTem(x, '0800'); }), pChat = ag.filter(function (x) { return cnTem(x, 'chat'); }), pAss = ag.filter(function (x) { return cnTem(x, 'ass'); });
-  var semAt = ag.filter(function (x) { return !cnTem(x, '0800') && !cnTem(x, 'chat') && !cnTem(x, 'ass'); }).length, soma = p0800.length + pChat.length + pAss.length;
+  var semAt = ag.filter(function (x) { return !cnTem(x, '0800') && !cnTem(x, 'chat') && !cnTem(x, 'ass'); }).length, soma = p0800.length + pChat.length + pAss.length, multi = ag.filter(function (x) { return ['0800', 'chat', 'ass'].filter(function (k) { return cnTem(x, k); }).length > 1; }).length;
   /* horário com mais gente no 0800 */
   var pico = null, serie = []; for (var k = 0; k < VD_N; k++) { var mid = VD_I + k * VD_SLOT + 15, n = p0800.filter(function (x) { var o = vdOnde(x, mid); return o && o.k === '0800'; }).length; serie.push(n); if (n && (!pico || n > pico.n)) pico = { n: n, k: k }; }
   var mx = Math.max.apply(null, serie.concat([1])), spark = '<div class="cn-spk" aria-hidden="true">' + serie.map(function (n, k) { return '<i style="height:' + (n ? Math.max(6, n / mx * 100) : 0).toFixed(1) + '%" title="' + hm(VD_I + k * VD_SLOT) + ': ' + n + ' no 0800"' + (pico && k === pico.k ? ' class="pk"' : '') + '></i>'; }).join('') + '</div><div class="cn-spkx"><span>' + hm(VD_I) + '</span><span>' + hm(VD_I + Math.floor(VD_N / 2) * VD_SLOT) + '</span><span>' + hm(VD_I + VD_N * VD_SLOT) + '</span></div>';
   var h2 = card.querySelector('h2'), cab = card.querySelector('.vdat-cab, .vd-sec-cab');
-  var corpo = '<div class="cn-aviso">' + CN_IC.info + '<span><b>Cada número mostra quantas pessoas passam por aquele canal no dia.</b> Quem atende 0800 e chat no mesmo dia aparece nos dois. Por isso a soma dos três canais (' + soma + ') pode ser maior que os ' + tot + ' agentes escalados.</span></div>' +
+  var corpo = '<div class="cn-aviso">' + CN_IC.info + '<span>' + cnAvisoSoma(soma, tot, multi, semAt) + '</span></div>' +
     '<div class="cn-grid">' +
     '<section class="cn-seg cn-0800"><div class="cn-hd"><span class="ic">' + CN_IC.o800 + '</span><div><h3>0800</h3><small>Atendimento por telefone</small></div><div class="n"><b>' + p0800.length + '</b><span>pessoas</span></div></div><div class="cn-bd"><p class="cn-txt">Todo mundo que passa pelo 0800 atende <b>a mesma fila</b> na Twilio.</p>' +
       (pico ? '<div class="cn-pico"><small>Mais pessoas no 0800</small><b>' + hm(VD_I + pico.k * VD_SLOT) + ' às ' + hm(VD_I + (pico.k + 1) * VD_SLOT) + ' · ' + pico.n + ' pessoa' + (pico.n === 1 ? '' : 's') + '</b></div>' : '') + (p0800.length ? '<div class="cn-rot" style="margin-top:12px">Pessoas no 0800 ao longo do dia</div>' + spark : '') + '</div><div class="cn-ft"><small>' + cnPct(p0800.length, tot) + '</small></div></section>' +
