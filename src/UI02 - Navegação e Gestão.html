@@ -117,7 +117,7 @@ function abrirSub(){
 /* ================= calendário ================= */
 function calendario(d,p,e,af,o){
   o=o||{}; var fer={}; d.feriados.forEach(function(f){ fer[f.data]=f; });
-  var n=diasMes(d.mes), ini=wdDe(d.mes,1), cel='', pend=o.pend||[];
+  var n=diasMes(d.mes), ini=iniMes(d.mes), cel='', pend=o.pend||[];
   var vzIso=function(id,k){ var x=new Date(Date.UTC(+id.slice(0,4),+id.slice(5,7)-1,+id.slice(8,10)+k)); return x.toISOString().slice(0,10); }, vzCel=function(id){ var mz=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+id.slice(5,7)-1], s=String(id<dataDe(d.mes,1)?(e.ant||''):(e.prox||'')).charAt(+id.slice(8)-1), a=tipoAfast(af,id), num=+id.slice(8,10), cls, tp, tc, hr='', hc=''; if(a){ cls=a; tp=a==='FERIAS'?'Férias':'Licença'; tc=a==='FERIAS'?'Férias':'Lic.'; } else if(s==='T'){ cls='T'; tp='Trabalho'; tc='Trab.'; hr=p.entrada+' às '+p.saida; hc=p.entrada.slice(0,2)+'–'+p.saida.slice(0,2); } else if(s==='F'){ cls='F'; tp='Folga'; tc='Folga'; } else { cls='V'; tp='Não publicada'; tc='—'; } var clic=o.clicavel && s==='T' && !a && id>=o.hoje; return '<div class="dia fora viz '+cls+(clic?' clic':'')+'"'+(clic?' data-dia="'+id+'" tabindex="0" role="button" title="Pedir troca deste dia ('+num+' de '+mz+')"':' title="Dia de outro mês, da mesma semana"')+'><span class="n">'+num+'<i class="mz">'+mz+'</i></span>'+(fer[id]?'<span class="fer" title="'+esc(fer[id].nome)+'">'+esc(fer[id].nome)+'</span>':'')+'<span class="tp l">'+tp+'</span><span class="tp c">'+tc+'</span>'+(hr?'<span class="hr l">'+hr+'</span><span class="hr c">'+hc+'</span>':'')+(pend.indexOf(id)>=0?'<span class="pendtag">Troca pendente</span>':'')+'</div>'; }; for(var i=ini;i>0;i--) cel+=vzCel(vzIso(dataDe(d.mes,1),-i)); /* 06/12/2026: dias do mês anterior na mesma semana (ficam com 'fora' para não deslocar os horários do calendario2) */
   for(var dd=1; dd<=n; dd++){
     var id=dataDe(d.mes,dd), s=(e.dias||'').charAt(dd-1), a=tipoAfast(af,id), cls, tp, tc, hr='', hc='';
@@ -131,7 +131,7 @@ function calendario(d,p,e,af,o){
   }
   var resto=(7-((ini+n)%7))%7; for(var j=1;j<=resto;j++) cel+=vzCel(vzIso(dataDe(d.mes,n),j)); /* 06/12/2026: dias do mês seguinte na mesma semana */
   return '<div class="legenda"><span><i style="background:#4F3F91"></i>Trabalho</span><span><i style="background:#FAECE2;border:1px solid #F5A4C7"></i>Folga</span><span><i style="background:#FFE5F3;border:1px solid #F5A4C7"></i>Férias</span><span><i style="background:#FFD2D2"></i>Licença</span><span><i style="background:#FF59C1"></i>Feriado</span><span><i class="lg-viz"></i>Outro mês (mesma semana)</span></div>'+
-    '<div class="cal"><div class="cal-sem cal-cab">'+SEM.map(function(x){return '<div>'+x+'</div>';}).join('')+'</div><div class="cal-sem">'+cel+'</div></div>';
+    '<div class="cal"><div class="cal-sem cal-cab">'+cabSem(window.__calMes).map(function(x){return '<div>'+x+'</div>';}).join('')+'</div><div class="cal-sem">'+cel+'</div></div>';
 }
 function cartoesResumo(v){
   return '<div class="numeros" style="--cols:4"><div class="numero"><b>'+v.resumo.trabalho+'</b><span>Dias de trabalho</span></div><div class="numero"><b>'+v.resumo.folga+'</b><span>Folgas</span></div><div class="numero"><b>'+v.resumo.domingosFolga+'</b><span>Domingos de folga</span></div><div class="numero"><b>'+v.resumo.afastado+'</b><span>Dias de férias ou licença</span></div></div>';
@@ -230,7 +230,7 @@ function modalNovaTroca(dFolga){
     '<div class="campo"><label for="nMot">Motivo (opcional, aparece para o colega e para a gestão)</label><input id="nMot" type="text" maxlength="200"></div>'+
     '<div class="acoes"><button class="btn sec" data-fechar>Cancelar</button><button class="btn" id="nEnviar" disabled>Enviar pedido</button></div>', true);
   var q=function(s){ return w.querySelector(s); };
-  var semana=function(id){ var x=new Date(id+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()-x.getUTCDay()); var out=[]; for(var k=0;k<7;k++){ var y=new Date(x.getTime()); y.setUTCDate(y.getUTCDate()+k); out.push(y.toISOString().slice(0,10)); } return out; };
+  var semana=function(id){ return diasDaSemana(id); };
   function desenharTrab(){
     if(!st.folga){ q('#nTrab').innerHTML='<div class="vazio-mini">Escolha primeiro o dia que quer folgar.</div>'; q('#pTrab').classList.add('off'); return; }
     q('#pTrab').classList.remove('off');

@@ -159,7 +159,7 @@ function desenharMinhaEscala(d){
   if(e.dias) desenharAtuacao($('secAtuacao'), d, p, e, af, d.atuacao, d.hoje);
   secaoTrocasAgente(d);
 }
-function semanasDoMes(mes){ var n=diasMes(mes), ini=wdDe(mes,1), out=[], s=[]; for(var dd=1; dd<=n; dd++){ s.push(dd); if((ini+dd)%7===0||dd===n){ out.push(s); s=[]; } } return out; }
+function semanasDoMes(mes){ var n=diasMes(mes), ini=iniMes(mes), out=[], s=[]; for(var dd=1; dd<=n; dd++){ s.push(dd); if((ini+dd)%7===0||dd===n){ out.push(s); s=[]; } } return out; }
 function desenharAtuacao(el, d, p, e, af, atu, hoje){
   if(!el) return;
   var sems=semanasDoMes(d.mes), idxHoje=0;

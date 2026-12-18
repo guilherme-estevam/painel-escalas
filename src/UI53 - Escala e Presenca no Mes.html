@@ -89,7 +89,7 @@ function lgpCorpo(r) {
     num(lgpCor('FALTA'), cont.FALTA || 0, 'Falta Injustificada') + num(lgpCor('ATESTADO'), cont.ATESTADO || 0, 'Atestado') +
     num(lgpCor('COMPENSA'), cont.COMPENSA || 0, 'Compensa / Day Off') + num(lgpCor('FERIAS'), (cont.FERIAS || 0) + (cont.LICENCA || 0), 'Férias e Licença', 'dias') + num(lgpCor('FOLGA'), fol, 'Folgas', 'até hoje');
   if (r.hist) { var ch = Object.keys(cont).sort(function (a, b) { return cont[b] - cont[a]; }); nums = ch.map(function (k) { return num(lgpCor(k), cont[k], rot[k] || k); }).join(''); }
-  var p1 = r.dias.length ? new Date(r.dias[0].data + 'T12:00:00Z').getUTCDay() : 0, cel = '';
+  var p1 = r.dias.length ? iniMes(r.dias[0].data) : 0, cel = '';
   for (var k = 0; k < p1; k++) cel += '<div class="lgp-d vazio" aria-hidden="true"></div>';
   r.dias.forEach(function (d) {
     var dn = +d.data.slice(8), fut = d.data > hoje, ehHoje = d.data === hoje, corpo = '';
@@ -108,7 +108,7 @@ function lgpCorpo(r) {
   var leg = Object.keys(usados).map(function (k) { return '<span style="--k:' + lgpCor(k) + '"><i></i>' + esc(rot[k] || k) + '</span>'; }).join('') +
     (r.hist ? '' : Object.keys(LGP_ATU).filter(function (a) { return r.dias.some(function (d) { return (d.b || []).some(function (b) { return b[0] === a; }); }); }).map(function (a) { return '<span style="--k:' + LGP_ATU[a][1] + '"><i style="border-radius:999px;height:5px;width:14px"></i>' + LGP_ATU[a][0] + '</span>'; }).join(''));
   return '<div class="lgp-nums">' + nums + '</div>' +
-    '<div class="lgp-cal"><div class="lgp-sem">' + LGP_SEM.map(function (s) { return '<div>' + s + '</div>'; }).join('') + '</div><div class="lgp-gr">' + cel + '</div></div>' +
+    '<div class="lgp-cal"><div class="lgp-sem">' + rotSem(LGP_SEM, r.dias[0].data).map(function (s) { return '<div>' + s + '</div>'; }).join('') + '</div><div class="lgp-gr">' + cel + '</div></div>' +
     '<div class="lgp-leg">' + leg + '</div>' +
     '<p class="lgp-nota">' + (r.hist ? 'Mês importado da planilha antiga: mostra só a situação de cada dia, sem a escala.' : 'A escala é a publicada (a que o agente vê). A situação de cada dia segue a mesma regra do Controle de Logados. Clique num dia de trabalho para ver os detalhes.') + '</p>';
 }

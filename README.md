@@ -40,10 +40,11 @@ Todas as regras são validadas **no servidor**. O navegador usa a mesma lógica 
 
 | Regra | Descrição |
 |---|---|
-| **A — 5x2** | No máximo 5 dias de trabalho por semana (domingo a sábado). |
+| **A — 5x2** | No máximo 5 dias de trabalho por semana. Até 03/01/2027 a semana vai de domingo a sábado; a partir de 04/01/2027, de segunda a domingo. |
 | **B — Domingo** | Folgas obrigatórias em domingos ao longo do mês. |
 | **C — Seg. a sex.** | Quem tem esse regime não pode ser escalado no fim de semana. |
 | **D — Domingos trabalhados** | No máximo 2 domingos trabalhados no mês. |
+| **Dias seguidos** | No máximo 6 dias de trabalho seguidos, contando a virada do mês. Nas trocas, só barra quando a própria troca cria a sequência. |
 | **Prazo da troca** | Pedir e aceitar até 72 h antes do primeiro turno envolvido. |
 | **Prazo da coordenação** | Aprovar até 24 h antes. Depois disso, a troca expira. |
 | **Mesma atuação** | Só trocam entre si agentes com o mesmo horário e a mesma atuação. |

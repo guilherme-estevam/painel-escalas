@@ -550,7 +550,7 @@ function opBarra(o){ return '<div class="op-barra" title="0800 e chat: '+o.H+' �
 function desenharOperacional(){
   var r=estado.opDados, m=estado.opModo||'mes', f=estado.opFil||(estado.opFil={}), ps=opFiltrar(r), st=opStats(r, ps);
   var semop=r.dias.map(function(d,i){ return opSemOperacao(r,i); }), op=st.filter(function(o,i){ return !semop[i]; });
-  var semanas=[]; (function(){ var p=r.mes.split('-'), d1=new Date(+p[0], +p[1]-1, 1), ini=new Date(d1.getTime()-d1.getDay()*864e5); for(var w=0; w<6; w++){ var dias=[]; for(var k=0;k<7;k++){ var d=new Date(ini.getTime()+(w*7+k)*864e5); dias.push(d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)); } if(dias.some(function(x){ return x.slice(0,7)===r.mes; })) semanas.push(dias); } })();
+  var semanas=[]; (function(){ var p=r.mes.split('-'), d1=new Date(+p[0], +p[1]-1, 1), ini=new Date(d1.getTime()-iniMes(r.mes)*864e5); for(var w=0; w<6; w++){ var dias=[]; for(var k=0;k<7;k++){ var d=new Date(ini.getTime()+(w*7+k)*864e5); dias.push(d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)); } if(dias.some(function(x){ return x.slice(0,7)===r.mes; })) semanas.push(dias); } })();
   if(estado.opSem===undefined || estado.opSem>=semanas.length){ var h=hojeLocal(); var ix=semanas.findIndex(function(s){ return s.indexOf(h)>=0; }); estado.opSem=ix>=0?ix:(estado.opSem>=semanas.length?semanas.length-1:0); }
   var sw=semanas[estado.opSem];
   var nav = m==='mes' ? '<div class="op-nav"><button type="button" data-opn="-1" aria-label="Mês anterior">‹</button><b>'+esc(rotuloMes(r.mes))+'</b><button type="button" data-opn="1" aria-label="Próximo mês">›</button></div>'
@@ -567,8 +567,8 @@ function desenharOperacional(){
       '<div class="op-kpi op-k2"><span class="ic">'+OP_IC.baixa+'</span><div><b>'+(min.trab||0)+'</b><span>no dia com menos gente</span><small>'+(min.data?dSem(min.data):'—')+'</small></div></div>'+
       '<div class="op-kpi op-k3"><span class="ic">'+OP_IC.alta+'</span><div><b>'+(max.trab||0)+'</b><span>no dia com mais gente</span><small>'+(max.data?dSem(max.data):'—')+'</small></div></div>'+
       '<div class="op-kpi op-k4"><span class="ic">'+OP_IC.sol+'</span><div><b>'+afast+'</b><span>com férias ou licença no mês</span><small>'+(semop.filter(Boolean).length?semop.filter(Boolean).length+' dia'+(semop.filter(Boolean).length>1?'s':'')+' sem operação':'todos os dias com operação')+'</small></div></div></div>';
-    var p0=r.mes.split('-'), pri=new Date(+p0[0], +p0[1]-1, 1).getDay();
-    corpo+=leg+'<div class="op-cal">'+['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(function(x){ return '<div class="op-dsem">'+x+'</div>'; }).join('');
+    var p0=r.mes.split('-'), pri=iniMes(r.mes);
+    corpo+=leg+'<div class="op-cal">'+rotSem(['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], r.mes).map(function(x){ return '<div class="op-dsem">'+x+'</div>'; }).join('');
     for(var v=0; v<pri; v++) corpo+='<div class="op-dia vazio"></div>';
     st.forEach(function(o,i){ var cab='<div class="cab"><span class="nd">'+(+o.data.slice(8))+'</span>'+(o.feriado?'<em title="'+esc(o.feriado)+'">'+esc(o.feriado)+'</em>':'')+'</div>';
       if(semop[i]){ corpo+='<div class="op-dia semop'+(o.data===hoje?' hoje':'')+'">'+cab+'<div class="so">Sem operação</div></div>'; return; }

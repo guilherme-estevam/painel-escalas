@@ -61,7 +61,7 @@ function dtFeriados(ano){ estado.ferCal=estado.ferCal||{}; if(estado.ferCal[ano]
   chamar('apiFeriados', estado.token, String(ano)).then(function(r){ var m={}; (r.feriados||[]).forEach(function(f){ if(f.ativo) m[f.data]=f.nome; }); estado.ferCal[ano]=m; document.querySelectorAll('[data-dt-redraw]').forEach(function(el){ if(el._redesenhar) el._redesenhar(); }); }).catch(function(){ estado.ferCal[ano]={}; });
   return null; }
 function dtGrade(ano, mes, opts){ // opts: {sel, ini, fim, prev, onDia}
-  var n=new Date(Date.UTC(ano,mes,0)).getUTCDate(), w=new Date(Date.UTC(ano,mes-1,1)).getUTCDay(), hoje=hojeLocal(), fer=dtFeriados(ano)||{}, h='';
+  var n=new Date(Date.UTC(ano,mes,0)).getUTCDate(), w=iniMes(ano+'-'+('0'+mes).slice(-2)), hoje=hojeLocal(), fer=dtFeriados(ano)||{}, h='';
   for(var i=0;i<w;i++) h+='<span class="dt-d vazio"></span>';
   for(var d=1; d<=n; d++){ var iso=dtIso(ano,mes,d), wd=(w+d-1)%7, c=['dt-d'];
     if(wd===0||wd===6) c.push('fds'); if(iso===hoje) c.push('hoje'); if(fer[iso]) c.push('fer'); if(opts.sel===iso) c.push('sel');
@@ -69,7 +69,7 @@ function dtGrade(ano, mes, opts){ // opts: {sel, ini, fim, prev, onDia}
     else if(opts.ini && iso===opts.ini) c.push('ini');
     if(opts.prev && opts.ini && !opts.fim && ((iso>opts.ini && iso<=opts.prev) || (iso<opts.ini && iso>=opts.prev))) c.push('prev');
     h+='<button type="button" class="'+c.join(' ')+'" data-iso="'+iso+'" title="'+dtTexto(iso)+(fer[iso]?' · '+esc(fer[iso]):'')+'">'+d+'</button>'; }
-  return '<div class="dt-sem">'+DT_SEMS.map(function(s){ return '<span>'+s.charAt(0)+'</span>'; }).join('')+'</div><div class="dt-dias">'+h+'</div>';
+  return '<div class="dt-sem">'+rotSem(DT_SEMS, window.__calMes).map(function(s){ return '<span>'+s.charAt(0)+'</span>'; }).join('')+'</div><div class="dt-dias">'+h+'</div>';
 }
 var DT_NATIVO=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
 /* --- campo único: troca o calendário nativo por uma janelinha --- */

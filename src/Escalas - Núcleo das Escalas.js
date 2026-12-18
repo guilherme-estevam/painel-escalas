@@ -53,36 +53,31 @@ function validarEscala_(e) {
     if (e.segSex && (wd === 0 || wd === 6) && s === 'T') r.erros.push({ regra: 'C', msg: br(id) + ': trabalho em ' + (wd === 0 ? 'domingo' : 'sábado') + '. Esta pessoa trabalha só de segunda a sexta.', datas: [id] });
   }
   if (r.resumo.vazios > 0) r.erros.push({ regra: 'INCOMPLETA', msg: r.resumo.vazios + ' dia(s) do mês sem trabalho ou folga definidos.', datas: [] });
-  var w = new Date(Date.UTC(I.a, I.m - 1, 1)); w.setUTCDate(1 - w.getUTCDay());
-  var fimMes = Date.UTC(I.a, I.m - 1, I.n);
-  for (; w.getTime() <= fimMes; w.setUTCDate(w.getUTCDate() + 7)) {
-    var t = 0, f = 0, v = 0, a = 0, h = 0, fora = 0, datas = [];
-    for (var k = 0; k < 7; k++) {
-      var x = new Date(w.getTime()); x.setUTCDate(x.getUTCDate() + k); var ix = iso(x); datas.push(ix);
+  /* 18/12/2026: semanas pela regra central (segunda a domingo a partir de 04/01/2027; ver Escala41) */ var SEMS = semanasDoMes_(I.a, I.m); for (var si = 0; si < SEMS.length; si++) { var t = 0, f = 0, v = 0, a = 0, h = 0, fora = 0, datas = []; for (var k = 0; k < SEMS[si].length; k++) { var x = new Date(SEMS[si][k] + 'T00:00:00Z'); var ix = SEMS[si][k]; datas.push(ix);
       if (afastado(ix)) { a++; continue; }
       if (ferOff(ix)) { h++; continue; }
       var sx = estado(x);
       if (sx === 'T') t++; else if (sx === 'F') f++; else { v++; if (ix.slice(0, 7) !== e.mes) fora++; }
     }
-    var rot = 'Semana de ' + br(datas[0]) + ' a ' + br(datas[6]);
-    var sem = { inicio: datas[0], fim: datas[6], trabalho: t, folga: f, afastado: a, vazio: v, situacao: 'OK' };
-    if (a === 7) sem.situacao = 'AFASTADO';
+    var rot = 'Semana de ' + br(datas[0]) + ' a ' + br(datas[datas.length - 1]);
+    var sem = { inicio: datas[0], fim: datas[datas.length - 1], trabalho: t, folga: f, afastado: a, vazio: v, situacao: 'OK' };
+    if (a === datas.length) sem.situacao = 'AFASTADO'; else if (datas.length < 7) { sem.situacao = 'PARCIAL'; /* domingo 03/01/2027, entre as duas regras de semana */ }
     else if (EXCECOES_SEMANA.indexOf(datas[0]) >= 0) { sem.excecao = true; }
     else if (v > 0) {
       sem.situacao = 'PENDENTE';
-      if (fora > 0 && fora === v) r.pendencias.push({ regra: 'A', msg: rot + ': aguarda o planejamento do mês vizinho para fechar a semana.', datas: [datas[0], datas[6]] });
+      if (fora > 0 && fora === v) r.pendencias.push({ regra: 'A', msg: rot + ': aguarda o planejamento do mês vizinho para fechar a semana.', datas: [datas[0], datas[datas.length - 1]] });
     } else if (a > 0) {
       sem.situacao = 'REVISAR';
-      r.avisos.push({ regra: 'A', msg: rot + ': semana parcial com afastamento (' + t + ' trabalho, ' + f + ' folga). Confira.', datas: [datas[0], datas[6]] });
-    } else if (e.gestao && (function () { var nf = (e.feriados || []).filter(function (dd) { return datas.indexOf(dd) >= 0; }).length; return nf > 0 && t < 5 && t >= 5 - nf && t + f + h === 7; })()) { /* 06/12/2026: gestão em semana com feriado ou ponto facultativo cadastrado pode ter um dia de trabalho a menos por feriado (4x3, 3x4...); agentes seguem 5x2 */ } else if (t !== 5 || f !== 2 - h) {
+      r.avisos.push({ regra: 'A', msg: rot + ': semana parcial com afastamento (' + t + ' trabalho, ' + f + ' folga). Confira.', datas: [datas[0], datas[datas.length - 1]] });
+    } else if (e.gestao && (function () { var nf = (e.feriados || []).filter(function (dd) { return datas.indexOf(dd) >= 0; }).length; return nf > 0 && t < 5 && t >= 5 - nf && t + f + h === datas.length; })()) { /* 06/12/2026: gestão em semana com feriado ou ponto facultativo cadastrado pode ter um dia de trabalho a menos por feriado (4x3, 3x4...); agentes seguem 5x2 */ } else if (t !== 5 || f !== 2 - h) {
       sem.situacao = 'ERRO';
-      r.erros.push({ regra: 'A', msg: rot + ': ' + t + ' dia(s) de trabalho e ' + f + ' de folga' + (h ? ' (com feriado não trabalhado)' : '') + '. O certo é 5 de trabalho e ' + (2 - h) + ' de folga' + (h ? ' (o feriado conta como folga)' : '') + '.', datas: [datas[0], datas[6]] });
+      r.erros.push({ regra: 'A', msg: rot + ': ' + t + ' dia(s) de trabalho e ' + f + ' de folga' + (h ? ' (com feriado não trabalhado)' : '') + '. O certo é 5 de trabalho e ' + (2 - h) + ' de folga' + (h ? ' (o feriado conta como folga)' : '') + '.', datas: [datas[0], datas[datas.length - 1]] });
     }
     r.semanas.push(sem);
   }
   if (!e.segSex && r.resumo.vazios === 0 && r.resumo.domingos > 0 && r.resumo.domingosFolga === 0) r.erros.push({ regra: 'B', msg: 'Nenhum domingo de folga no mês. É preciso pelo menos um.', datas: [] });
   if (r.resumo.domingosTrab > 2) r.erros.push({ regra: 'D', msg: r.resumo.domingosTrab + ' domingos de trabalho no mês. O máximo é 2.', datas: [] });
-  /* 11/12/2026: no máximo 5 dias de trabalho seguidos (conta o fim do mês anterior e o começo do seguinte) */ if (!e.semSeguidos && e.mes) { (function () { var ant = String(e.ant || ''), cur = String(e.dias || ''), prx = String(e.prox || ''), aa = +String(e.mes).slice(0, 4), mm = +String(e.mes).slice(5, 7), pa = new Date(Date.UTC(aa, mm - 2, 1)), na = new Date(Date.UTC(aa, mm, 1)), seq = [], i; var mp = pa.getUTCFullYear() + '-' + pad(pa.getUTCMonth() + 1), mn = na.getUTCFullYear() + '-' + pad(na.getUTCMonth() + 1); for (i = 0; i < ant.length; i++) seq.push([mp + '-' + pad(i + 1), ant.charAt(i), false]); for (i = 0; i < cur.length; i++) seq.push([e.mes + '-' + pad(i + 1), cur.charAt(i), true]); for (i = 0; i < prx.length; i++) seq.push([mn + '-' + pad(i + 1), prx.charAt(i), false]); var s0 = -1; for (i = 0; i <= seq.length; i++) { var tr = i < seq.length && seq[i][1] === 'T'; if (tr && s0 < 0) s0 = i; if (!tr && s0 >= 0) { var len = i - s0, toca = false; for (var k = s0; k < i; k++) if (seq[k][2]) toca = true; if (len > 5 && toca) r.erros.push({ regra: 'SEGUIDOS', msg: 'De ' + br(seq[s0][0]) + ' a ' + br(seq[i - 1][0]) + ': ' + len + ' dias de trabalho seguidos. O máximo é 5.', datas: [seq[s0][0], seq[i - 1][0]] }); s0 = -1; } } })(); }
+  /* 11/12/2026: no máximo 5 dias de trabalho seguidos (conta o fim do mês anterior e o começo do seguinte) */ if (!e.semSeguidos && e.mes) { (function () { var ant = String(e.ant || ''), cur = String(e.dias || ''), prx = String(e.prox || ''), aa = +String(e.mes).slice(0, 4), mm = +String(e.mes).slice(5, 7), pa = new Date(Date.UTC(aa, mm - 2, 1)), na = new Date(Date.UTC(aa, mm, 1)), seq = [], i; var mp = pa.getUTCFullYear() + '-' + pad(pa.getUTCMonth() + 1), mn = na.getUTCFullYear() + '-' + pad(na.getUTCMonth() + 1); for (i = 0; i < ant.length; i++) seq.push([mp + '-' + pad(i + 1), ant.charAt(i), false]); for (i = 0; i < cur.length; i++) seq.push([e.mes + '-' + pad(i + 1), cur.charAt(i), true]); for (i = 0; i < prx.length; i++) seq.push([mn + '-' + pad(i + 1), prx.charAt(i), false]); var s0 = -1; for (i = 0; i <= seq.length; i++) { var tr = i < seq.length && seq[i][1] === 'T'; if (tr && s0 < 0) s0 = i; if (!tr && s0 >= 0) { var len = i - s0, toca = false; for (var k = s0; k < i; k++) if (seq[k][2]) toca = true; if (len > 6 && toca) r.erros.push({ regra: 'SEGUIDOS', msg: 'De ' + br(seq[s0][0]) + ' a ' + br(seq[i - 1][0]) + ': ' + len + ' dias de trabalho seguidos. O máximo é 6.', datas: [seq[s0][0], seq[i - 1][0]] }); s0 = -1; } } })(); }
   r.ok = r.erros.length === 0;
   return r;
 }
@@ -101,8 +96,8 @@ function diasNoMes_(mes) { const p = mes.split('-'); return new Date(Date.UTC(+p
 function mesDelta_(mes, d) { const p = mes.split('-'); const x = new Date(Date.UTC(+p[0], +p[1] - 1 + d, 1)); return x.getUTCFullYear() + '-' + ('0' + (x.getUTCMonth() + 1)).slice(-2); }
 function faixaMes_(mes) { // de domingo antes do dia 1 até sábado depois do último dia
   const p = mes.split('-'); const a = +p[0], m = +p[1];
-  const ini = new Date(Date.UTC(a, m - 1, 1)); ini.setUTCDate(1 - ini.getUTCDay());
-  const fim = new Date(Date.UTC(a, m, 0)); fim.setUTCDate(fim.getUTCDate() + (6 - fim.getUTCDay()));
+  const ini = new Date(Date.UTC(a, m - 1, 1)); ini.setUTCDate(1 - diasDesdeInicioSemana_(ini));
+  const fim = new Date(Date.UTC(a, m, 0)); fim.setUTCDate(fim.getUTCDate() + (6 - diasDesdeInicioSemana_(fim)));
   const f = function (d) { return Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd'); };
   return { ini: f(ini), fim: f(fim) };
 }
@@ -287,18 +282,18 @@ function apiPublicar(token, mes, emails) {
       const v = validarEscala_({ mes: mes, dias: l.dias, ant: viz[ant + '|' + l.email] || '', prox: viz[prox + '|' + l.email] || '', afast: afast[l.email] || [], segSex: p.segSex });
       if (!v.ok) { bloqueados.push({ email: l.email, nome: p.nome, erros: v.erros.map(function (x) { return x.msg; }) }); return; }
       const antes = { dias_publicados: l.dias_publicados, status: l.status };
-      const republicacao = !!l.dias_publicados;
+      const republicacao = String(l.dias_publicados || '').replace(/[^TF]/g, '').length > 7; /* 18/12/2026: só é republicação se o mês já tinha sido publicado de verdade (mais de uma semana definida); quem só tinha os dias da virada do mês recebe "foi publicada" */
       l.dias_publicados = l.dias; l.atuacao_publicada = l.atuacao || ''; l.status = 'PUBLICADA'; l.publicada_em = agora; l.publicada_por = ctx.email;
       l.versao = String(Number(l.versao) + 1); l.atualizado_em = agora; l.atualizado_por = ctx.email;
       publicados.push({ email: l.email, versao: l.versao });
       logs.push({ ator: ctx.email, acao: republicacao ? 'ESCALA_REPUBLICADA' : 'ESCALA_PUBLICADA', tipo: 'Escala', registro: l.escala_id, afetado: l.email, antes: antes, depois: { dias_publicados: l.dias, status: 'PUBLICADA' }, op: op });
-      notifs.push({ dest: l.email, tipo: republicacao ? 'ESCALA_ALTERADA' : 'ESCALA_PUBLICADA', titulo: republicacao ? 'Sua escala mudou' : 'Sua escala foi publicada', msg: republicacao ? nomeCurto_(ctx.pessoa.nome) + ' publicou uma nova versão da sua escala de ' + mesBr_(mes) + '. Confira os dias alterados.' : 'Sua escala de ' + mesBr_(mes) + ' foi publicada por ' + nomeCurto_(ctx.pessoa.nome) + '.', ref: mes }); mailEsc.push({ email: l.email, nome: p.nome, alterada: republicacao });
+      notifs.push({ dest: l.email, tipo: republicacao ? 'ESCALA_ALTERADA' : 'ESCALA_PUBLICADA', titulo: republicacao ? 'Sua escala mudou' : 'Sua escala foi publicada', msg: republicacao ? nomePublicador_(ctx.pessoa.nome) + ' publicou uma nova versão da sua escala de ' + mesBr_(mes) + '. Confira os dias alterados.' : 'Sua escala de ' + mesBr_(mes) + ' foi publicada por ' + nomePublicador_(ctx.pessoa.nome) + '.', ref: mes }); mailEsc.push({ email: l.email, nome: p.nome, alterada: republicacao });
     });
     if (publicados.length) {
       const vals = t.linhas.map(function (l) { return t.cab.map(function (c) { return l[c] === undefined ? '' : String(l[c]); }); });
       t.sh.getRange(2, 1, vals.length, t.cab.length).setValues(celTexto_(vals));
     }
-    logLote_(logs); notificar_(notifs); try { emailEscala_(mailEsc, mes, nomeCurto_(ctx.pessoa.nome)); } catch (e) { /* o e-mail nunca atrapalha a publicação */ }
+    logLote_(logs); notificar_(notifs); try { emailEscala_(mailEsc, mes, nomePublicador_(ctx.pessoa.nome)); } catch (e) { /* o e-mail nunca atrapalha a publicação */ }
     var res = { ok: true, publicados: publicados, bloqueados: bloqueados, op: op };
   } finally { lock.releaseLock(); }
   /* 01/12/2026: atestado já lançado que pega dias deste mês passa a valer nos dias de trabalho recém-publicados */

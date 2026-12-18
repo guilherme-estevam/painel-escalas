@@ -339,11 +339,19 @@ window.addEventListener('error', function(e){ __reportarErro('onerror: '+e.messa
 window.addEventListener('unhandledrejection', function(e){ __reportarErro('promessa: '+((e.reason&&(e.reason.stack||e.reason))||'')); });
 </script>
 <script><?!= validarEscala_.toString() ?></script>
+<script><?!= "var SEMANA_SEG_DESDE = '2027-01-04';\n" + isoSemana_.toString() + '\n' + diasDesdeInicioSemana_.toString() + '\n' + inicioSemanaIso_.toString() + '\n' + semanasDoMes_.toString() ?></script>
 <script>
 var LINK_SENHA = <?!= JSON.stringify(linkSenha) ?>;
 var MODO_TESTE = <?!= JSON.stringify(typeof modoTeste === 'undefined' ? '' : modoTeste) ?>;
 var MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 var SEM = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+/* 18/12/2026: a partir de janeiro/2027 os calendários começam na segunda e a semana vai de segunda a domingo (a regra vale a partir de 04/01/2027; o domingo 03/01 fica sozinho). Espelha a Escala41 do servidor. */
+function semSeg(mes) { return String(mes || '').slice(0, 7) >= '2027-01'; }
+function rotSem(arr, mes) { return semSeg(mes) ? arr.slice(1).concat(arr[0]) : arr; }
+function cabSem(mes) { return rotSem(SEM, mes); }
+function iniMes(mes) { mes = String(mes || '').slice(0, 7); window.__calMes = mes; var w = new Date(mes + '-01T12:00:00Z').getUTCDay(); return semSeg(mes) ? (w + 6) % 7 : w; }
+function inicioSemanaIso(iso) { iso = String(iso || '').slice(0, 10); var x = new Date(iso + 'T12:00:00Z'), w = x.getUTCDay(); x.setUTCDate(x.getUTCDate() - (iso >= '2027-01-04' ? (w + 6) % 7 : w)); return x.toISOString().slice(0, 10); }
+function diasDaSemana(iso) { var ini = inicioSemanaIso(iso), x = new Date(ini + 'T12:00:00Z'), out = []; for (var k = 0; k < 7; k++) { var y = x.toISOString().slice(0, 10); if (inicioSemanaIso(y) !== ini) break; out.push(y); x.setUTCDate(x.getUTCDate() + 1); } return out; }
 var STATUS = {SEM_ESCALA:['Sem escala','sem'],RASCUNHO:['Rascunho','ras'],PUBLICADA:['Publicada','pub'],ALTERADA:['Alterada após publicação','alt'],NAO_PUBLICADA:['Ainda não publicada','sem']};
 var ACOES = {LOGIN:'Entrou no painel',LOGOUT:'Saiu do painel',LOGIN_FALHOU:'Falha de login',LINK_SENHA_ENVIADO:'Link de senha enviado',LINK_SENHA_NEGADO:'Link de senha negado',SENHA_DEFINIDA_POR_LINK:'Senha criada pelo link',SENHA_ALTERADA:'Senha alterada',TROCA_SENHA_FALHOU:'Falha ao trocar senha',HEADCOUNT_IMPORTADO:'Headcount importado',HEADCOUNT_ATUALIZADO:'Dados do headcount atualizados',HEADCOUNT_SAIU:'Saiu do headcount',PERMISSAO_ALTERADA:'Permissão alterada',COORDENACAO_RENOMEADA:'Coordenação renomeada',COORDENACAO_ALTERADA:'Coordenação alterada',ESCALA_CRIADA:'Escala criada',ESCALA_ALTERADA:'Escala alterada',ESCALA_BLOQUEADA:'Alteração bloqueada',ESCALA_PUBLICADA:'Escala publicada',ESCALA_REPUBLICADA:'Escala republicada',HORARIO_ALTERADO:'Horário alterado',FERIADO_CRIADO:'Feriado cadastrado',FERIADO_ALTERADO:'Feriado alterado',AFASTAMENTO_CRIADO:'Férias/licença cadastrada',AFASTAMENTO_REMOVIDO:'Férias/licença removida'};
 var estado = { token:null, dados:null, aba:null, sub:'plan', mes:null, plan:null, edits:{}, sel:{}, filtro:{coord:'',cargo:'',squad:'',sit:'',q:''}, pessoas:null, jornadaAlvo:null };
@@ -487,7 +495,7 @@ function corpoJornada(d,p,e,af){
     '<div class="numero"><b>'+v.resumo.folga+'</b><span>Folgas</span></div>'+
     '<div class="numero"><b>'+v.resumo.domingosFolga+'</b><span>Domingos de folga</span></div>'+
     '<div class="numero"><b>'+v.resumo.afastado+'</b><span>Dias de férias ou licença</span></div></div>';
-  var n=diasMes(d.mes), ini=wdDe(d.mes,1), cel='';
+  var n=diasMes(d.mes), ini=iniMes(d.mes), cel='';
   for(var i=0;i<ini;i++) cel+='<div class="dia fora"></div>';
   for(var dd=1; dd<=n; dd++){
     var id=dataDe(d.mes,dd), s=e.dias.charAt(dd-1), a=tipoAfast(af,id), cls, tp, hr='';
@@ -502,7 +510,7 @@ function corpoJornada(d,p,e,af){
   var leg='<div class="legenda"><span><i style="background:#4F3F91"></i>Trabalho</span><span><i style="background:#FAECE2;border:1px solid #F5A4C7"></i>Folga</span><span><i style="background:#FFE5F3;border:1px solid #F5A4C7"></i>Férias</span><span><i style="background:#FFD2D2"></i>Licença</span><span><i style="background:#FF59C1"></i>Feriado</span></div>';
   var alertas=v.erros.map(function(x){return '<div class="e">'+esc(x.msg)+'</div>';}).join('')+v.avisos.map(function(x){return '<div class="a">'+esc(x.msg)+'</div>';}).join('')+(ehGestao()?v.pendencias.map(function(x){return '<div class="p">'+esc(x.msg)+'</div>';}).join(''):'');
   var pub = ehGestao() && e.status==='ALTERADA' ? '<div class="alertas"><div class="a">Há alterações ainda não publicadas. O agente continua vendo a última versão publicada'+(e.publicadaEm?' ('+dhBr(e.publicadaEm)+')':'')+'.</div></div>' : '';
-  return cards + pub + leg + '<div class="cal"><div class="cal-sem cal-cab">'+SEM.map(function(s){return '<div>'+s+'</div>';}).join('')+'</div><div class="cal-sem">'+cel+'</div></div>' + (alertas?'<div class="alertas">'+alertas+'</div>':'');
+  return cards + pub + leg + '<div class="cal"><div class="cal-sem cal-cab">'+cabSem(window.__calMes).map(function(s){return '<div>'+s+'</div>';}).join('')+'</div><div class="cal-sem">'+cel+'</div></div>' + (alertas?'<div class="alertas">'+alertas+'</div>':'');
 }
 function tipoAfast(lista,id){ for(var i=0;i<(lista||[]).length;i++){ if(id>=lista[i].inicio && id<=lista[i].fim) return lista[i].tipo; } return ''; }
 function ligarJornada(){

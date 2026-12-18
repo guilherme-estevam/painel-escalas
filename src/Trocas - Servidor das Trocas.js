@@ -123,7 +123,7 @@ function previaTroca_(emailA, emailB, dA, dB, ignorarTrocaId) {
     // semanas afetadas (dom-sáb) com as datas da troca
     const semanas = [];
     [dA, dB].forEach(function (d) {
-      const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - x.getUTCDay());
+      const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - diasDesdeInicioSemana_(x));
       const ini = Utilities.formatDate(x, 'UTC', 'yyyy-MM-dd');
       if (semanas.some(function (s) { return s.inicio === ini; })) return;
       const dias = [];
@@ -434,7 +434,7 @@ function apiHeadcountAplicar(token, csvTexto) {
  * Mesmas checagens da troca normal; as regras da escala são conferidas em cada mês, com o outro mês (já trocado) como vizinho. */
 function previaTrocaVirada_(emailA, emailB, dA, dB, ignorarTrocaId) {
   const motivos = [], mA = dA.slice(0, 7), mB = dB.slice(0, 7);
-  const semana = function (d) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - x.getUTCDay()); return Utilities.formatDate(x, 'UTC', 'yyyy-MM-dd'); };
+  const semana = function (d) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - diasDesdeInicioSemana_(x)); return Utilities.formatDate(x, 'UTC', 'yyyy-MM-dd'); };
   if (semana(dA) !== semana(dB)) return { ok: false, motivos: ['As duas datas precisam ser da mesma semana (domingo a sábado).'] };
   if (emailA === emailB) return { ok: false, motivos: ['Não é possível trocar consigo mesmo.'] };
   const pessoas = {}; pessoasEscala_().forEach(function (p) { pessoas[p.email] = p; });
@@ -474,7 +474,7 @@ function previaTrocaVirada_(emailA, emailB, dA, dB, ignorarTrocaId) {
       txt.da.push(vA.resumo.domingosFolga + ' em ' + ab(m)); txt.dd.push(vD.resumo.domingosFolga + ' em ' + ab(m)); txt.ta.push(vA.resumo.trabalho + ' em ' + ab(m)); txt.td.push(vD.resumo.trabalho + ' em ' + ab(m)); txt.wa.push(vA.resumo.domingosTrab + ' em ' + ab(m)); txt.wd.push(vD.resumo.domingosTrab + ' em ' + ab(m));
     });
     r.domAntes = txt.da.join(' · '); r.domDepois = txt.dd.join(' · '); r.trabAntes = txt.ta.join(' · '); r.trabDepois = txt.td.join(' · '); r.domTrabAntes = txt.wa.join(' · '); r.domTrabDepois = txt.wd.join(' · ');
-    const x = new Date(dA + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - x.getUTCDay()); const dias = [];
+    const x = new Date(dA + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - diasDesdeInicioSemana_(x)); const dias = [];
     for (let k = 0; k < 7; k++) { const y = new Date(x.getTime()); y.setUTCDate(y.getUTCDate() + k); const iy = Utilities.formatDate(y, 'UTC', 'yyyy-MM-dd'), m = iy.slice(0, 7), ix = +iy.slice(8) - 1; dias.push({ data: iy, antes: (pub[m + '|' + p.email] || '').charAt(ix) || '.', depois: (novo[m + '|' + p.email] || pub[m + '|' + p.email] || '').charAt(ix) || '.', afast: emAfast(p.email, iy), troca: iy === dA || iy === dB }); }
     r.semanas.push({ inicio: Utilities.formatDate(x, 'UTC', 'yyyy-MM-dd'), dias: dias });
     return r;

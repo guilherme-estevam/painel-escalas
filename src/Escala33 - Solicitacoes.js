@@ -52,7 +52,7 @@ function solJanelaAuto_(g, m, ent, alm, sai) {
   return '';
 }
 /** Primeiro dia (número) da semana de domingo a sábado que contém o dia d (pode ser <= 0 no começo do mês). */
-function solSemana_(mes, d) { var dt = new Date(+mes.slice(0, 4), +mes.slice(5, 7) - 1, d); return d - dt.getDay(); }
+function solSemana_(mes, d) { var dt = new Date(+mes.slice(0, 4), +mes.slice(5, 7) - 1, d); return d - diasDesdeInicioSemana_(dt); }
 function solDomingo_(mes, d) { return new Date(+mes.slice(0, 4), +mes.slice(5, 7) - 1, d).getDay() === 0; }
 /** Regras da escala: 5 dias de trabalho e 2 de folga em cada semana inteira (domingo a sábado) e no máximo 2 domingos de trabalho no mês. */
 function solRegras_(mes, nd, nome, antes, depois, erros) {
@@ -664,7 +664,7 @@ function solPausasDia_(dia, pz) {
 /* 02/12/2026 — Troca de Folga e Troca Casada (trocar dias) com os dois dias em meses diferentes da mesma semana */
 function solCalcularVirada_(tipo, D, naDecisao) {
   var erros = [], porMes = {}, prev = {}, resumo = '', mv = [], ctxs = {};
-  var semana = function (iso) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - d.getDay()); return Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM-dd'); };
+  var semana = function (iso) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - diasDesdeInicioSemana_(d)); return Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM-dd'); };
   var hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
   var ctx = function (m) { if (!ctxs[m]) { ctxs[m] = solCtx_(m); if (naDecisao) ctxs[m].hoje = ''; } return ctxs[m]; };
   var nome = function (e) { try { return solNome_(e); } catch (x) { return e; } };

@@ -48,7 +48,7 @@ function lgSemanaCalc_(dias, hoje) {
 /** Gestão: Dashboard da Semana (domingo a sábado da data pedida), com a semana anterior para comparar. */
 function apiControleLogadosSemana(token, data) {
   const ctx = sessao_(token); exigirGestao_(ctx);
-  const hoje = hojeIso_(), d = dataIso_(data) || hoje, dw = new Date(d + 'T12:00:00Z').getUTCDay(), ini = lgSomaDia_(d, -dw);
+  const hoje = hojeIso_(), d = dataIso_(data) || hoje, dw = new Date(d + 'T12:00:00Z').getUTCDay(), ini = lgSomaDia_(d, -diasDesdeInicioSemana_(d));
   const dias = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return lgSomaDia_(ini, i); }), ant = dias.map(function (x) { return lgSomaDia_(x, -7); });
   const s = lgSemanaCalc_(dias, hoje), a = lgSemanaCalc_(ant, hoje), tot = { esc: 0, c: {} };
   Object.keys(a.pessoas).forEach(function (k) { const p = a.pessoas[k]; tot.esc += p.esc; Object.keys(p.c).forEach(function (st) { tot.c[st] = (tot.c[st] || 0) + p.c[st]; }); });

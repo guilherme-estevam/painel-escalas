@@ -18,7 +18,7 @@ html[data-tema="escuro"] .grade thead th.sem-par{background:#2c2c36!important}
 </style>
 <script>
 /* ===================== separação por semana (domingo a sábado) ===================== */
-function semDoDia(mes, dd){ return Math.floor((wdDe(mes,1)+dd-1)/7); }
+function semDoDia(mes, dd){ return Math.floor((iniMes(mes)+dd-1)/7); }
 var _linhaGradeUI5 = linhaGrade;
 linhaGrade = function(p){
   var h=_linhaGradeUI5(p), mes=estado.plan.mes, dd=0;
@@ -28,7 +28,7 @@ var _desenharGradeUI5 = desenharGrade;
 desenharGrade = function(){
   _desenharGradeUI5();
   var g=$('grade'); if(!g) return; var mes=estado.plan.mes;
-  g.querySelectorAll('thead th.dcol').forEach(function(th,i){ var dd=i+1; if(dd>1 && wdDe(mes,dd)===0) th.classList.add('sem-ini'); if(semDoDia(mes,dd)%2===1) th.classList.add('sem-par'); var s=semDoDia(mes,dd); th.title=(th.title?th.title+' · ':'')+'Semana '+(s+1); });
+  g.querySelectorAll('thead th.dcol').forEach(function(th,i){ var dd=i+1; if(dd>1 && (iniMes(mes)+dd-1)%7===0) th.classList.add('sem-ini'); if(semDoDia(mes,dd)%2===1) th.classList.add('sem-par'); var s=semDoDia(mes,dd); th.title=(th.title?th.title+' · ':'')+'Semana '+(s+1); });
   var tf=g.querySelector('tfoot tr'); if(tf){ var tds=tf.querySelectorAll('td'); for(var dd=1; dd<=estado.plan.dias; dd++){ var td=tds[2+dd]; if(td && dd>1 && wdDe(mes,dd)===0) td.classList.add('sem-ini'); } }
 };
 

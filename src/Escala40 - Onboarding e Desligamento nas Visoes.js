@@ -159,7 +159,7 @@ function seguidosTroca_(emailA, emailB, dA, dB) {
     let ini = p[2], fim = p[2], n = 1;
     while (n < 40 && st(mais(ini, -1)) === 'T') { ini = mais(ini, -1); n++; }
     while (n < 40 && st(mais(fim, 1)) === 'T') { fim = mais(fim, 1); n++; }
-    if (n > 5) mot.push((nomes[e] || e) + ': com a troca, ficaria ' + n + ' dias de trabalho seguidos (de ' + br(ini) + ' a ' + br(fim) + '). O máximo é 5.');
+    if (n > 6) mot.push((nomes[e] || e) + ': com a troca, ficaria ' + n + ' dias de trabalho seguidos (de ' + br(ini) + ' a ' + br(fim) + '). O máximo é 6.');
   });
   return mot;
 }

@@ -276,7 +276,7 @@ function abrirEditor(email){
       atualizarAvatares();
     }
     function abaDias(c, vv){
-      var n=diasMes(mes), ini=wdDe(mes,1), h='<div class="dica" style="margin-bottom:10px">Clique num dia para trocar entre trabalho e folga.</div><div class="mini-cal">'+SEM.map(function(s){ return '<div class="cab">'+s+'</div>'; }).join('');
+      var n=diasMes(mes), ini=iniMes(mes), h='<div class="dica" style="margin-bottom:10px">Clique num dia para trocar entre trabalho e folga.</div><div class="mini-cal">'+cabSem(mes).map(function(s){ return '<div class="cab">'+s+'</div>'; }).join('');
       for(var i=0;i<ini;i++) h+='<div class="vz"></div>';
       for(var dd=1; dd<=n; dd++){ var id=dataDe(mes,dd), s=st.dias.charAt(dd-1), a=tipoAfast(af,id), wd=wdDe(mes,dd), trava=p.segSex&&(wd===0||wd===6), x=st.atu&&st.atu.d?st.atu.d[String(dd)]:null;
         if(a){ h+='<button class="A" disabled><span>'+dd+'</span><small>'+(a==='FERIAS'?'Férias':'Licença')+'</small></button>'; continue; }
